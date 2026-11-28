@@ -21,7 +21,15 @@
 .cv-lista{display:grid;gap:8px;max-height:70vh;overflow:auto}
 .cv-item{text-align:left;background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:11px 12px;display:grid;gap:6px;cursor:pointer;color:inherit}
 .cv-item:hover{border-color:var(--border-strong)} .cv-item.on{border-color:var(--primary);background:var(--surface-2)}
-.cv-item.urgente{border-color:var(--bad);box-shadow:0 0 0 1px color-mix(in srgb,var(--bad) 40%,transparent)}
+/* Temperatura pelo contorno (28/11/2026): frio azul, morno laranja, quente vermelho. Cores fixas, não mudam com a cor do painel do cliente.
+   O contorno é sempre o da temperatura; "aguardando você" soma um brilho da mesma cor e a conversa aberta ganha fundo e um anel por fora. */
+.cv-item.temp-frio{--temp:#3B82F6} .cv-item.temp-morno{--temp:#EA580C} .cv-item.temp-quente{--temp:#EF4444}
+.cv-item[class*="temp-"],.cv-item[class*="temp-"]:hover{border:2px solid var(--temp)}
+.cv-item[class*="temp-"]:hover{background:var(--surface-2)}
+.cv-item.urgente{box-shadow:0 0 0 3px color-mix(in srgb,var(--temp) 28%,transparent)}
+.cv-item.on[class*="temp-"]{background:var(--surface-3);box-shadow:0 0 0 3px color-mix(in srgb,var(--temp) 55%,transparent)}
+.cv-item:focus-visible{outline:2px solid var(--text);outline-offset:-5px}
+.cv-lista{padding:3px;margin:-3px}   /* a rolagem da lista não corta o anel e o brilho nas laterais */
 .cv-topo{display:flex;justify-content:space-between;gap:8px} .cv-badges{display:flex;gap:6px;flex-wrap:wrap}
 .cv-prev{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cv-det{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:16px;display:grid;gap:12px;min-width:0}

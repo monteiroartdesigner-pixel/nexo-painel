@@ -95,7 +95,7 @@ function cvDesenhar(el) {
     <div class="cv-abas" role="tablist">${CV_ABAS.filter(a => a[0] !== "removidas" || temRemovida).map(a => `<button type="button" role="tab" class="cv-aba${a[0] === CV.filtro ? " on" : ""}" data-cv-aba="${a[0]}">${a[1]} <b>${CV.lista.filter(c => cvDaAba(a, c)).length}</b></button>`).join("")}</div>
     <div class="cv-grade">
       <div class="cv-lista">${itens.length ? itens.map(c => { const [en, ecl] = cvEstado(c), [tn, tcl] = cvTemp(c.temperatura);
-        return `<button type="button" class="cv-item${CV.aberta === c.id ? " on" : ""}${c.nao_lida_humano && c.estado_ia === "atendimento_humano" ? " urgente" : ""}" data-cv-abrir="${esc(c.id)}">
+        return `<button type="button" class="cv-item temp-${tn.toLowerCase()}${CV.aberta === c.id ? " on" : ""}${c.nao_lida_humano && c.estado_ia === "atendimento_humano" ? " urgente" : ""}" data-cv-abrir="${esc(c.id)}">
           <div class="cv-topo"><b>${esc(cvNome(c))}</b><span class="muted peq">${esc(cvQuando(c.ultima_msg_em))}</span></div>
           <div class="cv-badges"><span class="badge ${ecl}">${en}</span><span class="badge ${tcl}">${tn}</span></div>
           <div class="cv-prev muted peq">${esc(c.ultima_msg || "")}</div></button>`; }).join("")

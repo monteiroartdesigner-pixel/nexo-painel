@@ -46,7 +46,7 @@
 <link rel="stylesheet" href="assets/links.css?v=20261117c">
 <link rel="stylesheet" href="assets/leads.css?v=20261118a">
 <link rel="stylesheet" href="assets/leads-prospect.css?v=20261118a">
-<link rel="stylesheet" href="assets/sdr.css?v=20261127c">
+<link rel="stylesheet" href="assets/sdr.css?v=20261128a">
 <link rel="stylesheet" href="assets/explicador.css?v=20261128a">
 <script src="assets/aparencia.js?v=20261119w"></script>
 <style>
@@ -356,7 +356,7 @@ tbody tr{cursor:pointer;transition:background var(--t)} tbody tr:hover{backgroun
 <script src="assets/leads.js?v=20261118k"></script>
 <script src="assets/sdr.js?v=20261125e"></script>
 <script src="assets/canais.js?v=20261127c"></script>
-<script src="assets/conversas.js?v=20261127a"></script>
+<script src="assets/conversas.js?v=20261128a"></script>
 <script src="assets/plano.js?v=20261128b"></script>
 <script src="assets/meuplano.js?v=20261128b"></script>
 <script src="assets/conta.js?v=20261129f"></script>
@@ -394,6 +394,7 @@ const ICONS = {
   copy: "M9 9h11v11H9zM5 15H4V4h11v1", link: "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1",
   info: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 16v-4M12 8h.01", alert: "M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z",
   play: "M6 4l14 8-14 8z", pause: "M7 4h4v16H7zM13 4h4v16h-4z", edit: "M4 20h4L19 9l-4-4L4 16zM14 6l4 4",
+  trash: "M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3",
   bolt: "M13 2 4 14h7l-1 8 9-12h-7z", cal: "M4 6h16v14H4zM4 10h16M9 3v4M15 3v4", check: "M5 13l4 4L19 7",
   table: "M3 5h18v14H3zM3 10h18M3 15h18M9 5v14", target: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"
 };
@@ -414,7 +415,7 @@ const DIAS = [[1, "Seg"], [2, "Ter"], [3, "Qua"], [4, "Qui"], [5, "Sex"], [6, "S
 const TURNOS = [["manha", "Manhã · 06:10"], ["tarde", "Tarde · 12:10"], ["noite", "Noite · 18:10"]];
 const CANAIS = [["whatsapp", "WhatsApp"], ["instagram", "Instagram (direct)"], ["email", "E-mail"], ["linkedin", "LinkedIn"], ["telefone", "Telefone"]];
 const ERROS = { sem_login: "Sua sessão acabou. Entre de novo.", sem_permissao: "Seu papel não permite esta ação.",
-  campanha_invalida: "Confira os campos da busca.", campanha_pausada: "Ative a busca antes de pedir a pesquisa.",
+  campanha_invalida: "Confira os campos da busca.", campanha_pausada: "Ative a busca antes de pedir a pesquisa.", campanha_nao_encontrada: "Essa busca não existe mais. Atualize a página.",
   registro_invalido: "Confira o registro.", contato_invalido: "Confira o contato.", tarefa_invalida: "Confira a tarefa.", empresa_nao_encontrada: "Essa empresa não existe mais.",
   "Invalid login": "E-mail ou senha errados.", "Failed to fetch": "Sem internet ou servidor fora do ar." };
 function msgErro(e) {
@@ -1090,6 +1091,7 @@ function vCampanhas(el) {
           ${c.status === "ativa" ? `<button class="btn sm" data-st="pausada" ${podeAdm() ? "" : "disabled"}>${ic("pause")}Pausar</button>` : `<button class="btn sm" data-st="ativa" ${podeAdm() ? "" : "disabled"}>${ic("play")}${c.status === "encerrada" ? "Reabrir" : "Ativar"}</button>`}
           <button class="btn sm" data-ed ${podeAdm() ? "" : "disabled"}>${ic("edit")}Editar</button>
           <button class="btn sm ghost" data-leads>Ver leads</button>
+          <button class="btn sm danger" data-ex style="margin-left:auto" aria-label="Excluir a busca ${esc(c.nome)}" ${podeAdm() ? "" : "disabled"}>${ic("trash")}Excluir</button>
         </div></article>`; }).join("") || `<div class="card"><div class="empty"><h2>Nenhuma busca</h2><button class="btn pri" id="nova2">Criar a primeira</button></div></div>`}</div>`;
   const nova = () => assistente(null);
   $("#nova").onclick = nova; $("#nova2") && ($("#nova2").onclick = nova);
@@ -1097,11 +1099,25 @@ function vCampanhas(el) {
     const c = S.campanhas.find(x => x.id === card.dataset.c);
     $("[data-ed]", card).onclick = () => assistente(c);
     $("[data-leads]", card).onclick = () => { S.crm.camp = c.id; location.hash = "#/crm"; };
+    $("[data-ex]", card).onclick = () => { excluirBusca(c, el); document.querySelector("#modal [data-fechar]")?.focus(); };   // o foco entra na janela, em "Cancelar"
     const p = $("[data-pedir]", card);
     if (p) p.onclick = () => confirmar("Pedir pesquisa", `O robô pesquisa <b>${esc(c.nome)}</b> na próxima rodada (06:10, 12:10 ou 18:10), até ${c.limite_pesquisas_dia} buscas.`, async () => { await rpc("nexo_prospect_pedir_pesquisa", { p_campanha: c.id }); toast("Pedido registrado."); await carregarTudo(); vCampanhas(el); }, "Pedir pesquisa");
     $$("[data-st]", card).forEach(b => b.onclick = async () => { try { await rpc("nexo_prospect_status_campanha", { p_campanha: c.id, p_status: b.dataset.st }); toast(b.dataset.st === "ativa" ? "Busca ativa." : "Busca pausada."); await carregarTudo(); vCampanhas(el); } catch (e) { toast(msgErro(e), true); } });
   });
 }
+// Excluir busca (28/11/2026): o banco apaga a que está vazia e só esconde a que tem leads ou histórico, que ficam como estão.
+function excluirBusca(c, el) {
+  const guarda = c.empresas ? ` ${c.empresas === 1 ? "O lead dela continua" : `Os ${c.empresas} leads dela continuam`} em <b>Clientes</b>, com a análise, a mensagem e o histórico.` : " O que já estiver ligado a ela no histórico é mantido.";
+  confirmar("Excluir busca?", `<b>${esc(c.nome)}</b> sai da lista e o robô não pesquisa mais por ela.${guarda} Pelo painel, não dá para desfazer.`, async () => {
+    const r = await rpc("nexo_prospect_excluir_campanha", { p_campanha: c.id });
+    if (S.crm.camp === c.id) S.crm.camp = "";
+    S.campanhas = S.campanhas.filter(x => x.id !== c.id);
+    if (rotaAtual() === "campanhas") vCampanhas(el);
+    toast(r?.leads ? "Busca excluída. Os leads continuam em Clientes." : "Busca excluída.");
+    await carregarTudo(); if (rotaAtual() === "campanhas") vCampanhas(el);
+  }, "Excluir busca", true);
+}
+
 function assistente(c0) {
   const c = c0 ? JSON.parse(JSON.stringify(c0)) : { nome: "", servico: "", modo: "manual", idioma: "pt", paises: ["BR"], estados: [], cidades: [], nichos: [], palavras_chave: [], palavras_negativas: [], fontes: ["busca_web", "instagram_publico", "site_da_empresa"], limite_pesquisas_dia: 10, dias_semana: [1, 2, 3, 4, 5], turnos: ["manha", "tarde", "noite"], custo_por_busca_centavos: 0 };
   let passo = 1;
