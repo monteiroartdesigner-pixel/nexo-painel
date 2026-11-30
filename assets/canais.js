@@ -35,10 +35,9 @@ const CN_CAMPOS = {
 };
 const CN_EMAILS = new Set(["dono_email", "email_comercial"]), CN_FONES = new Set(["dono_celular", "telefone_comercial", "whatsapp_numero", "lead_quente_whatsapp"]);
 
-// As 5 etapas. campos = sempre à vista; mais = dentro de "Mais dados (pode deixar para depois)".
+// "Você e a empresa" passou para a aba Meu cadastro (30/11/2026, assets/cadastro.js): o registro é o mesmo.
+// As 4 etapas. campos = sempre à vista; mais = dentro de "Mais dados (pode deixar para depois)".
 const CN_ETAPAS = [
-  { id: "voce", t: "Você e a empresa", sub: "A pessoa que vai entrar na conta da Meta e os dados básicos da empresa.",
-    campos: ["dono_nome", "dono_email", "dono_celular", "empresa_nome"], mais: ["site", "email_comercial", "telefone_comercial", "endereco", "cidade_uf", "tem_cnpj", "cnpj"] },
   { id: "instagram", t: "Instagram", sub: "Só o nome do perfil. A senha você digita direto no Instagram, na hora de conectar.", campos: ["instagram_arroba", "instagram_profissional"], mais: [] },
   { id: "whatsapp", t: "WhatsApp", sub: "O número que a empresa já usa no celular. Você continua usando o aplicativo normalmente.",
     campos: ["whatsapp_numero", "whatsapp_business"], mais: ["whatsapp_versao", "whatsapp_outro_aparelho", "whatsapp_grupos"] },
@@ -88,7 +87,7 @@ function cnPersona(d) {
 }
 
 async function canaisTela(el) {
-  el.innerHTML = `<div class="page-h"><div><h1>Conectar canais</h1><p>Cadastro e passo a passo para ligar o WhatsApp e o Instagram da empresa.</p></div></div>
+  el.innerHTML = `<div class="page-h"><div><h1>Conectar canais</h1><p>Passo a passo para ligar o WhatsApp e o Instagram da empresa.</p></div></div>
     <div class="sk" style="height:90px"></div><div class="sk" style="height:300px;margin-top:12px"></div>`;
   let c;
   try { c = await rpc("nexo_canais_cadastro", { p_agente: S.agente }); }
@@ -127,6 +126,13 @@ function canaisDesenhar(el, c) {
   const proximoItem = () => { for (let i = 0; i < CN_ETAPAS.length; i++) { const e = CN_ETAPAS[i]; if (e.guia) { const p = CN_PASSOS.find(([k]) => !cn.passos[k]); if (p) return { i, texto: `Falta fazer: ${p[1]}`, campo: null }; continue; }
     const f = cnFaltaEtapa(e, cn.dados); if (f.length) return { i, texto: `Falta preencher: ${f[0][1]}${f.length > 1 ? ` e mais ${f.length - 1}` : ""}`, campo: f[0][0] }; } return null; };
 
+  // Dados da pessoa e da empresa vêm de Meu cadastro; a Meta pede nome, e-mail, celular e empresa.
+  const doCadastro = () => {
+    const falta = ["dono_nome", "dono_email", "dono_celular", ...(cn.dados.tipo_conta === "pessoa" ? [] : ["empresa_nome"])].filter(k => !cnTxt(cn.dados[k]));
+    return falta.length ? `<div class="alert warn" id="cnCadastro">${ic("alert")}<div><b>Antes, complete o Meu cadastro.</b> Falta: ${falta.map(k => esc(CN_CAMPOS[k][0].toLowerCase())).join(", ")}. <a href="#/cadastro">Abrir Meu cadastro</a></div></div>`
+      : `<p class="muted peq" id="cnCadastro" style="margin:0">Os seus dados e os da empresa vêm de <a href="#/cadastro">Meu cadastro</a>.</p>`;
+  };
+
   function desenhar() {
     const e = CN_ETAPAS[cn.etapa], feitas = CN_ETAPAS.filter(x => cnEtapaOk(x, cn.dados, cn.passos)).length, prox = proximoItem(), avisos = cnAvisos(cn.dados);
     const chip = (x, i) => { const ok = cnEtapaOk(x, cn.dados, cn.passos); return `<button type="button" class="cn-chip ${i === cn.etapa ? "on" : ""} ${ok ? "ok" : ""}" data-etapa="${i}" aria-current="${i === cn.etapa ? "step" : "false"}"><b>${ok ? "✓" : i + 1}</b><span>${esc(x.t)}</span></button>`; };
@@ -145,15 +151,16 @@ function canaisDesenhar(el, c) {
       return `<div class="sdr-grade">${e.campos.map(k => cnCampo(k, cn.dados, dis)).join("")}</div>${mais}${persona}`;
     };
     el.innerHTML = `<div class="cn">
-      <div class="page-h"><div><h1>Conectar canais</h1><p>Cadastro e passo a passo para ligar o WhatsApp e o Instagram da empresa.</p></div>
+      <div class="page-h"><div><h1>Conectar canais</h1><p>Passo a passo para ligar o WhatsApp e o Instagram da empresa.</p></div>
         <div><span class="badge ${feitas === CN_ETAPAS.length ? "ok" : ""}">${feitas} de ${CN_ETAPAS.length} etapas</span></div></div>
+      ${doCadastro()}
       <div class="cn-prog" role="navigation" aria-label="Etapas"><div class="cn-chips">${CN_ETAPAS.map(chip).join("")}</div><div class="cn-bar" aria-hidden="true"><i style="width:${Math.round(feitas / CN_ETAPAS.length * 100)}%"></i></div></div>
       ${prox ? `<div class="cn-proximo" id="cnProximo"><span>${esc(prox.texto)}</span><button type="button" class="btn" data-ir="${prox.i}" ${prox.campo ? `data-campo="${prox.campo}"` : ""}>Ir para lá</button></div>` : ""}
       <div class="alert">${ic("info")}<div><b>Nunca coloque senha ou código aqui.</b> A senha e os códigos de verificação você digita só na tela da Meta. Este cadastro não guarda senha, CPF nem data de nascimento.
         ${pode ? "" : "<br>Só o dono, um administrador ou um editor da empresa preenche esta tela."}</div></div>
       <section class="card sdr-card" aria-labelledby="cnH"><div><span class="cn-eb">Etapa ${cn.etapa + 1} de ${CN_ETAPAS.length}</span><h2 id="cnH">${esc(e.t)}</h2><p class="muted peq" style="margin:4px 0 0">${esc(e.sub)}</p></div>
         ${corpoEtapa()}
-        ${cn.etapa === 1 || cn.etapa === 2 ? avisos.map(a => `<div class="alert warn">${ic("alert")}<div>${esc(a)}</div></div>`).join("") : ""}
+        ${e.id === "instagram" || e.id === "whatsapp" ? avisos.map(a => `<div class="alert warn">${ic("alert")}<div>${esc(a)}</div></div>`).join("") : ""}
         <div class="cn-rodape"><span class="muted peq" id="cnEstado" aria-live="polite">${estadoHtml()}</span>
           <div class="linha">${cn.etapa > 0 ? `<button type="button" class="btn" id="cnVoltar">Voltar</button>` : ""}
             ${cn.etapa < CN_ETAPAS.length - 1 ? `<button type="button" class="btn prim pri" id="cnContinuar">Continuar</button>` : ""}</div></div>

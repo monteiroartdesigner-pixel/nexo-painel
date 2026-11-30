@@ -46,7 +46,7 @@
 <link rel="stylesheet" href="assets/links.css?v=20261117c">
 <link rel="stylesheet" href="assets/leads.css?v=20261118a">
 <link rel="stylesheet" href="assets/leads-prospect.css?v=20261118a">
-<link rel="stylesheet" href="assets/sdr.css?v=20261128a">
+<link rel="stylesheet" href="assets/sdr.css?v=20261130a">
 <link rel="stylesheet" href="assets/explicador.css?v=20261128a">
 <script src="assets/aparencia.js?v=20261119w"></script>
 <style>
@@ -355,7 +355,8 @@ tbody tr{cursor:pointer;transition:background var(--t)} tbody tr:hover{backgroun
 <script src="assets/links.js?v=20261119n"></script>
 <script src="assets/leads.js?v=20261118k"></script>
 <script src="assets/sdr.js?v=20261125e"></script>
-<script src="assets/canais.js?v=20261127c"></script>
+<script src="assets/cadastro.js?v=20261130a"></script>
+<script src="assets/canais.js?v=20261130a"></script>
 <script src="assets/conversas.js?v=20261128a"></script>
 <script src="assets/plano.js?v=20261128b"></script>
 <script src="assets/meuplano.js?v=20261128b"></script>
@@ -394,6 +395,7 @@ const ICONS = {
   copy: "M9 9h11v11H9zM5 15H4V4h11v1", link: "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1",
   info: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 16v-4M12 8h.01", alert: "M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z",
   play: "M6 4l14 8-14 8z", pause: "M7 4h4v16H7zM13 4h4v16h-4z", edit: "M4 20h4L19 9l-4-4L4 16zM14 6l4 4",
+  user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0",
   trash: "M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3",
   bolt: "M13 2 4 14h7l-1 8 9-12h-7z", cal: "M4 6h16v14H4zM4 10h16M9 3v4M15 3v4", check: "M5 13l4 4L19 7",
   table: "M3 5h18v14H3zM3 10h18M3 15h18M9 5v14", target: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"
@@ -456,7 +458,7 @@ async function copiarTexto(t) {
 const usuarioIg = v => String(v || "").trim().replace(/^https?:\/\/(www\.)?instagram\.com\//i, "").replace(/^@/, "").split(/[/?#]/)[0];
 const perfilIg = v => `https://www.instagram.com/${encodeURIComponent(usuarioIg(v))}/`;
 // Mensagem sugerida do lead, no idioma da campanha.
-const msgDe = (camps = []) => { const k = camps.find(c => c.mensagem_pt || c.mensagem_en) || {}; return (k.idioma === "en" ? k.mensagem_en || k.mensagem_pt : k.mensagem_pt || k.mensagem_en) || ""; };
+const msgDe = (camps = []) => { const k = camps.find(c => c.mensagem_pt || c.mensagem_en) || {}; return cadMensagem((k.idioma === "en" ? k.mensagem_en || k.mensagem_pt : k.mensagem_pt || k.mensagem_en) || "", k.idioma); };   // com o Meu cadastro (assets/cadastro.js)
 // Botões de contato que copiam a mensagem no clique: o link abre e o texto já está pronto para colar (Ctrl+V).
 function ligarCopiaAoAbrir(raiz, msg) {
   $$("[data-copia]", raiz).forEach(a => a.addEventListener("click", async () => {
@@ -498,7 +500,7 @@ function confirmar(titulo, texto, acao, rot = "Confirmar", perigo = false) {
 }
 
 /* ============================================================ navegação */
-const MODS = [["inicio", "Início", "home"], ["crm", "Clientes", "crm"], ["enviar", "Para enviar", "enviar", "Enviar"], ["tarefas", "Tarefas", "task"], ["campanhas", "Buscas", "camp"], ["plano", "Meu plano", "card", "Plano"], ["ajuda", "Ajuda", "help"]];
+const MODS = [["inicio", "Início", "home"], ["cadastro", "Meu cadastro", "user", "Cadastro"], ["crm", "Clientes", "crm"], ["enviar", "Para enviar", "enviar", "Enviar"], ["tarefas", "Tarefas", "task"], ["campanhas", "Buscas", "camp"], ["plano", "Meu plano", "card", "Plano"], ["ajuda", "Ajuda", "help"]];
 // 25/11/2026, Ricardo: o Prospect é um app independente, sem ligação com o Marketing. Os Leads do Instagram (Várzea) ficam só no Marketing.
 const MOD_CONV = ["conversas", "Conversas", "mail", "Conversas"];   // F5 (24/11/2026): conversas do SDR, junto com o WhatsApp e SDR
 const MOD_SDR = ["whatsapp", "WhatsApp e SDR", "wa", "WhatsApp"];
@@ -517,14 +519,14 @@ function pintarNav() {
 }
 window.addEventListener("hashchange", () => { pintarNav(); render(); window.scrollTo(0, 0); });
 // Plano (assets/plano.js): o Prospect inteiro pede o recurso "prospect"; o WhatsApp e SDR pede o dele. Meu plano nunca tranca.
-const PRO_RECURSO = { rodizio: "prospect", inicio: "prospect", crm: "prospect", enviar: "prospect", tarefas: "prospect", campanhas: "prospect", whatsapp: "prospect_sdr_whatsapp", conversas: "prospect_sdr_whatsapp", canais: "prospect_sdr_whatsapp" };
+const PRO_RECURSO = { rodizio: "prospect", inicio: "prospect", cadastro: "prospect", crm: "prospect", enviar: "prospect", tarefas: "prospect", campanhas: "prospect", whatsapp: "prospect_sdr_whatsapp", conversas: "prospect_sdr_whatsapp", canais: "prospect_sdr_whatsapp" };
 const empresaDoModulo = () => S.empresaId;
 const modTrancado = k => !!PRO_RECURSO[k] && !planoTem(PRO_RECURSO[k], empresaDoModulo(k));
 function render() {
   const r = rotaAtual(), el = $("#main");
   if (S.vendedora) return vendedoraRender(el);   // a vendedora só tem Meus contatos e Ajuda (assets/vendedora.js)
   if (modTrancado(r)) el.innerHTML = planoBloqueio(PRO_RECURSO[r], empresaDoModulo(r));
-  else ({ inicio: vInicio, crm: vCrm, enviar: vEnviar, tarefas: vTarefas, campanhas: vCampanhas, plano: vPlano, whatsapp: sdrTela, canais: canaisTela, conversas: cvTela, ajuda: vAjuda, master: vMaster, rodizio: vRodizio })[r](el);
+  else ({ inicio: vInicio, cadastro: cadastroTela, crm: vCrm, enviar: vEnviar, tarefas: vTarefas, campanhas: vCampanhas, plano: vPlano, whatsapp: sdrTela, canais: canaisTela, conversas: cvTela, ajuda: vAjuda, master: vMaster, rodizio: vRodizio })[r](el);
   if (r !== "master") planoFaixa(S.empresaId, el);   // o Master não é de uma empresa: sem faixa de plano nem equipe
   if (r !== "master" && !modTrancado(r) && typeof vendasEquipe === "function") vendasEquipe(el);   // onças da equipe nesta aba (23/11/2026)
   document.title = `${typeof cvTitulo === "function" ? cvTitulo() : ""}${MODS.find(m => m[0] === r)[1]} · NEXO Prospect`;
@@ -560,6 +562,7 @@ async function carregarTudo() {
     rpc("nexo_prospect_indicadores", { p_agente: S.agente, p_campanha: null }).catch(() => null)]);
   S.campanhas = camp || []; S.empresas = emp || []; S.indic = ind;
   try { S.oper = await rpc("nexo_prospect_operacao", { p_agente: S.agente }); } catch { S.oper = null; }
+  await cadCarregar();   // Meu cadastro (assets/cadastro.js)
   try { S.rodadas = await rpc("nexo_rodada_status", { p_agente: S.agente }); } catch { S.rodadas = null; }   // migração 20261119210000
   try { S.tarefas = await rpc("nexo_prospect_tarefas", { p_agente: S.agente, p_filtro: "todas" }) || []; S.faltaCrm = false; }
   catch (e) { S.tarefas = []; S.faltaCrm = true; }
@@ -613,6 +616,7 @@ function vInicio(el) {
   el.innerHTML = `
     <div class="page-h"><div class="row" style="gap:14px;flex-wrap:nowrap">${ursa(48, "oi")}<div><h1>${saudacao()}${nome ? ", " + esc(nome) : ""}</h1><p>${new Date().toLocaleDateString("pt-BR", { timeZone: FUSO, weekday: "long", day: "numeric", month: "long" })} · ${pl(ativas.length, "campanha ativa", "campanhas ativas")}</p></div></div>
       <div class="row">${S.rodadas?.master ? `<button class="btn emergencia" data-rodada="buscar" title="Faz a busca agora para a casa e para todos os clientes, fora dos 3 horários">${ic("bolt")}Busca de emergência</button>` : ""}<a class="btn" href="#/campanhas">${ic("camp")}Buscas</a><a class="btn pri" href="#/crm">${ic("crm")}Abrir Clientes</a></div></div>
+    ${cadCartaoInicio()}
     <div id="pLinks"></div>
     ${vazio ? `<div class="card"><div class="empty">${ursa(72)}<h2>Comece em 3 passos</h2>
       <ol><li>Abra <b>Buscas</b> e revise os filtros da busca que você quer usar.</li><li>Clique em <b>Ativar</b> e depois em <b>Pedir pesquisa</b>.</li><li>Na rodada seguinte (06:10, 12:10 ou 18:10) as empresas aparecem aqui e em Clientes, com a evidência e a mensagem pronta.</li></ol>
@@ -790,7 +794,7 @@ function pintarFicha(f) {
         <div class="row" style="margin-top:10px">
           ${e.whatsapp ? `<a class="btn sm" data-copia target="_blank" rel="noopener" href="https://wa.me/${esc(e.whatsapp)}${msgDe(camps) ? "?text=" + encodeURIComponent(msgDe(camps)) : ""}" title="Abre o WhatsApp com a mensagem e deixa ela copiada">${ic("wa")}WhatsApp</a>
             <button class="btn sm" data-copia-num="${esc(e.whatsapp)}" title="Copia o número para colar no WhatsApp que já está aberto, sem abrir janela nova">${ic("copy")}Copiar número</button>` : ""}
-          ${e.email ? `<a class="btn sm" data-copia href="mailto:${esc(e.email)}${msgDe(camps) ? "?body=" + encodeURIComponent(msgDe(camps)) : ""}" title="Abre o e-mail com a mensagem e deixa ela copiada">${ic("mail")}E-mail</a>` : ""}
+          ${e.email ? `<a class="btn sm" data-copia href="mailto:${esc(e.email)}${msgDe(camps) ? "?body=" + encodeURIComponent(cadCorpoEmail(msgDe(camps))) : ""}" title="Abre o e-mail com a mensagem e deixa ela copiada">${ic("mail")}E-mail</a>` : ""}
           ${e.instagram ? `<a class="btn sm" data-copia target="_blank" rel="noopener" href="${esc(perfilIg(e.instagram))}" title="Copia a mensagem e abre o perfil: toque em Mensagem e cole">${ic("ig")}@${esc(usuarioIg(e.instagram))}</a>` : ""}
           ${msgDe(camps) && (e.whatsapp || e.email || e.instagram) ? `<span class="peq muted" style="flex-basis:100%">Ao tocar num contato, a mensagem sugerida já vai copiada: lá é só colar (Ctrl+V).</span>` : ""}
           ${urlSegura(e.site) ? `<a class="btn sm" target="_blank" rel="noopener" href="${hrefSeguro(e.site)}">${ic("web")}Site</a>` : ""}
@@ -944,12 +948,13 @@ function abaOportunidade(a, e, camps) {
     ${k.justificativa ? `<div><div class="peq muted">Por quê</div><div class="t2">${esc(k.justificativa)}</div></div>` : ""}
     ${i === 0 ? blocoAnalise(e) : ""}
     ${(k.evidencias || []).length ? `<div><div class="peq muted">Evidências</div><ul style="margin:4px 0 0;padding-left:18px">${k.evidencias.map(v => `<li><a href="${hrefSeguro(v.onde)}" target="_blank" rel="noopener">${esc(v.o_que)}</a></li>`).join("")}</ul></div>` : ""}
-    ${["pt", "en"].filter(l => k["mensagem_" + l]).map(l => `<div><div class="row between"><span class="peq muted">Mensagem em ${l === "pt" ? "português" : "inglês"}</span><button class="btn sm ghost" data-copiar="${i}:${l}">${ic("copy")}Copiar</button></div><div class="msg">${esc(k["mensagem_" + l])}</div></div>`).join("")}
+    ${["pt", "en"].filter(l => k["mensagem_" + l]).map(l => `<div><div class="row between"><span class="peq muted">Mensagem em ${l === "pt" ? "português" : "inglês"}</span><button class="btn sm ghost" data-copiar="${i}:${l}">${ic("copy")}Copiar</button></div><div class="msg">${esc(textoPronto(k, l))}</div></div>`).join("")}
     ${k.oportunidade ? `<div class="row"><button class="btn sm" data-prop="${i}">${ic("copy")}Copiar proposta</button></div>` : ""}
   </div>`).join("") + (urlSegura(e.fonte_url) ? `<div class="peq muted" style="margin-top:10px">Fonte: <a href="${hrefSeguro(e.fonte_url)}" target="_blank" rel="noopener">${esc(e.fonte_url.replace(/^https?:\/\//, "").slice(0, 60))}</a></div>` : "");
-  $$("[data-copiar]", a).forEach(b => b.onclick = () => { const [i, l] = b.dataset.copiar.split(":"); copiar(camps[i]["mensagem_" + l], "Mensagem"); });
+  $$("[data-copiar]", a).forEach(b => b.onclick = () => { const [i, l] = b.dataset.copiar.split(":"); copiar(textoPronto(camps[i], l), "Mensagem"); });
   $$("[data-prop]", a).forEach(b => b.onclick = () => copiar(propostaTexto(e, camps[b.dataset.prop]), "Proposta"));
 }
+const textoPronto = (k, l) => l === "pt" ? cadMensagem(k.mensagem_pt, k.idioma) : k["mensagem_" + l];
 function abaTarefas(a, f, pode) {
   const ts = f.tarefas || [];
   a.innerHTML = `${pode && !f._semCrm ? `<form class="row" id="novaT" style="align-items:flex-end"><label class="field grow"><span>Nova tarefa</span><input class="input" id="tTit" placeholder="Ex.: follow-up pelo WhatsApp" required></label>

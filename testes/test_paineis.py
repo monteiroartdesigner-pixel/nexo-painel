@@ -213,6 +213,7 @@ def rod_rpc(nome, args):
     return {"ok": True, "repartidos": 2}
 
 CANAIS = {"dados": {}, "passos": {}, "atualizado_em": None}   # nexo_canais_cadastro / nexo_canais_salvar
+CADASTRO = {}   # nexo_meu_cadastro: cada teste monta (vazio = banco sem a função)
 
 
 def sdr_cfg_inicial():
@@ -366,6 +367,13 @@ def rpc_falso(nome, args, com_onca=True, master=False):
     if nome == "nexo_sdr_devolver_ia":
         c = next(c for c in CONVERSAS_SDR if c["id"] == args["p_conversa"])
         c["estado_ia"] = "ia_ativa"; c["temperatura"] = "morno"; c["nao_lida_humano"] = False
+        return {"ok": True}
+    if nome == "nexo_meu_cadastro" and CADASTRO:
+        return json.loads(json.dumps(CADASTRO))
+    if nome == "nexo_meu_cadastro_salvar" and CADASTRO:
+        if FALHAR.get("cadastro"):
+            raise PermissionError(FALHAR["cadastro"])
+        CADASTRO["dados"] = dict(args["p_dados"]); CADASTRO["atualizado_em"] = "2026-11-30T15:00:00Z"
         return {"ok": True}
     if nome == "nexo_canais_cadastro":
         return {"empresa_id": "emp-p", **json.loads(json.dumps(CANAIS))}
@@ -878,7 +886,7 @@ class System(unittest.TestCase):
 
 
 class Prospect(unittest.TestCase):
-    MODULOS = ["inicio", "crm", "enviar", "tarefas", "campanhas", "plano", "ajuda"]
+    MODULOS = ["inicio", "cadastro", "crm", "enviar", "tarefas", "campanhas", "plano", "ajuda"]
 
     def test_login_abre_sem_erros(self):
         p = Pagina(logado=False)
@@ -3708,12 +3716,15 @@ class ConectarCanais(unittest.TestCase):
         try:
             pg = p.abrir("/#/canais", 1800)
             txt = pg.inner_text("#main")
-            self.assertIn("etapa 1 de 5", txt.lower()); self.assertIn("0 de 5 etapas", txt)
+            self.assertIn("etapa 1 de 4", txt.lower()); self.assertIn("0 de 4 etapas", txt)
             self.assertIn("Nunca coloque senha ou código aqui", txt)
-            self.assertEqual(len(pg.query_selector_all(".cn-chip")), 5)
-            self.assertIn("Falta preencher: Nome completo e mais 3", pg.inner_text("#cnProximo"))
-            self.assertTrue(pg.is_visible("#cn_dono_nome"))
-            self.assertIsNone(pg.query_selector("#cn_instagram_arroba"), "só os campos da etapa de agora")
+            self.assertEqual(len(pg.query_selector_all(".cn-chip")), 4)
+            self.assertIn("Falta preencher: Perfil do Instagram (@) e mais 1", pg.inner_text("#cnProximo"))
+            self.assertTrue(pg.is_visible("#cn_instagram_arroba"))
+            self.assertIsNone(pg.query_selector("#cn_whatsapp_numero"), "só os campos da etapa de agora")
+            self.assertIsNone(pg.query_selector("#cn_dono_nome"), "os dados da pessoa agora ficam em Meu cadastro")
+            self.assertIn("Antes, complete o Meu cadastro", pg.inner_text("#cnCadastro"))
+            self.assertEqual(pg.get_attribute("#cnCadastro a", "href"), "#/cadastro")
             self.assertIsNone(pg.query_selector("#main input[type=password]"), "nenhum campo de senha")
             self.assertEqual(pg.inner_text("#cnEstado").strip(), "Salva sozinho enquanto você preenche.")
             self.assertEqual(p.erros, [])
@@ -3724,10 +3735,10 @@ class ConectarCanais(unittest.TestCase):
         p = Pagina()
         try:
             pg = p.abrir("/#/canais", 1800)
-            pg.fill("#cn_dono_nome", "Maria Exemplo")
+            pg.fill("#cn_instagram_arroba", "@maria.exemplo")
             pg.click("#cnContinuar"); pg.wait_for_timeout(400)
-            self.assertIn("etapa 1 de 5", pg.inner_text("#main").lower(), "não avançou")
-            self.assertEqual(pg.inner_text('[data-erro="dono_email"]').strip(), "Preencha este campo.")
+            self.assertIn("etapa 1 de 4", pg.inner_text("#main").lower(), "não avançou")
+            self.assertEqual(pg.inner_text('[data-erro="instagram_profissional"]').strip(), "Preencha este campo.")
         finally:
             p.fechar()
 
@@ -3735,14 +3746,13 @@ class ConectarCanais(unittest.TestCase):
         p = Pagina()
         try:
             pg = p.abrir("/#/canais", 1800)
-            pg.fill("#cn_dono_nome", "Maria Exemplo")
-            pg.fill("#cn_dono_email", "maria@")
-            self.assertIn("Confira o e-mail", pg.inner_text('[data-erro="dono_email"]'))
-            pg.fill("#cn_dono_celular", "123")
-            self.assertIn("use o DDD", pg.inner_text('[data-erro="dono_celular"]'))
+            pg.fill("#cn_instagram_arroba", "@maria.exemplo")
+            pg.click('.cn-chip[data-etapa="1"]'); pg.wait_for_timeout(300)
+            pg.fill("#cn_whatsapp_numero", "123")
+            self.assertIn("use o DDD", pg.inner_text('[data-erro="whatsapp_numero"]'))
             pg.wait_for_timeout(1500)
             a = self.salvas(p)[-1]
-            self.assertEqual(a["p_dados"], {"dono_nome": "Maria Exemplo"}, "e-mail e celular pela metade não vão para o banco")
+            self.assertEqual(a["p_dados"], {"instagram_arroba": "@maria.exemplo"}, "número pela metade não vai para o banco")
             self.assertIn("Salvo", pg.inner_text("#cnEstado"))
             self.assertNotIn("senha", json.dumps(a).lower())
             self.assertEqual(p.erros, [])
@@ -3753,28 +3763,27 @@ class ConectarCanais(unittest.TestCase):
         p = Pagina()
         try:
             pg = p.abrir("/#/canais", 1800)
-            for k in ("dono_nome", "dono_email", "dono_celular", "empresa_nome"):
-                pg.fill(f"#cn_{k}", self.COMPLETO[k])
-            pg.click("#cn_empresa_nome"); pg.press("#cn_empresa_nome", "Tab"); pg.wait_for_timeout(300)
-            self.assertIn("Falta preencher: Perfil do Instagram", pg.inner_text("#cnProximo"), "o aviso do que falta já pula para a próxima etapa")
+            pg.fill("#cn_instagram_arroba", self.COMPLETO["instagram_arroba"])
+            pg.select_option("#cn_instagram_profissional", "sim"); pg.wait_for_timeout(300)
+            self.assertIn("Falta preencher: Número do WhatsApp", pg.inner_text("#cnProximo"), "o aviso do que falta já pula para a próxima etapa")
             pg.click("#cnContinuar"); pg.wait_for_timeout(900)
-            self.assertIn("etapa 2 de 5", pg.inner_text("#main").lower())
-            self.assertTrue(pg.is_visible("#cn_instagram_arroba"))
-            self.assertEqual(self.salvas(p)[-1]["p_dados"]["dono_nome"], "Maria Exemplo")
+            self.assertIn("etapa 2 de 4", pg.inner_text("#main").lower())
+            self.assertTrue(pg.is_visible("#cn_whatsapp_numero"))
+            self.assertEqual(self.salvas(p)[-1]["p_dados"]["instagram_arroba"], self.COMPLETO["instagram_arroba"])
             self.assertIn("✓", pg.inner_text('.cn-chip[data-etapa="0"]'))
-            self.assertIn("1 de 5 etapas", pg.inner_text("#main"))
+            self.assertIn("1 de 4 etapas", pg.inner_text("#main"))
             pg.click("#cnVoltar"); pg.wait_for_timeout(400)
-            self.assertEqual(pg.input_value("#cn_dono_nome"), "Maria Exemplo", "voltar mantém o que foi preenchido")
+            self.assertEqual(pg.input_value("#cn_instagram_arroba"), self.COMPLETO["instagram_arroba"], "voltar mantém o que foi preenchido")
         finally:
             p.fechar()
 
     def test_reabrir_volta_para_a_primeira_etapa_que_falta(self):
-        CANAIS["dados"] = {k: self.COMPLETO[k] for k in ("dono_nome", "dono_email", "dono_celular", "empresa_nome")}
+        CANAIS["dados"] = {k: self.COMPLETO[k] for k in ("instagram_arroba", "instagram_profissional")}
         p = Pagina()
         try:
             pg = p.abrir("/#/canais", 1800)
-            self.assertIn("etapa 2 de 5", pg.inner_text("#main").lower())
-            self.assertTrue(pg.is_visible("#cn_instagram_arroba"))
+            self.assertIn("etapa 2 de 4", pg.inner_text("#main").lower())
+            self.assertTrue(pg.is_visible("#cn_whatsapp_numero"))
         finally:
             p.fechar()
 
@@ -3783,9 +3792,9 @@ class ConectarCanais(unittest.TestCase):
         p = Pagina()
         try:
             pg = p.abrir("/#/canais", 1800)
-            pg.click('.cn-chip[data-etapa="1"]'); pg.wait_for_timeout(300)
+            pg.click('.cn-chip[data-etapa="0"]'); pg.wait_for_timeout(300)
             self.assertIn("Troque o Instagram para conta profissional", pg.inner_text("#main"))
-            pg.click('.cn-chip[data-etapa="2"]'); pg.wait_for_timeout(300)
+            pg.click('.cn-chip[data-etapa="1"]'); pg.wait_for_timeout(300)
             self.assertIn("Instale o WhatsApp Business", pg.inner_text("#main"))
             pg.select_option("#cn_whatsapp_business", "sim"); pg.wait_for_timeout(400)
             self.assertNotIn("Instale o WhatsApp Business", pg.inner_text("#main"), "o aviso some quando a resposta muda")
@@ -3796,16 +3805,18 @@ class ConectarCanais(unittest.TestCase):
         p = Pagina()
         try:
             pg = p.abrir("/#/canais", 1800)
-            self.assertFalse(pg.is_visible("#cn_cnpj"), "dados extras recolhidos")
+            pg.click('.cn-chip[data-etapa="1"]'); pg.wait_for_timeout(300)
+            self.assertFalse(pg.is_visible("#cn_whatsapp_versao"), "dados extras recolhidos")
             pg.click(".cn-mais summary"); pg.wait_for_timeout(200)
-            self.assertTrue(pg.is_visible("#cn_cnpj"))
+            self.assertTrue(pg.is_visible("#cn_whatsapp_versao"))
         finally:
             p.fechar()
-        CANAIS["dados"] = {"site": "https://exemplo.com.br"}
+        CANAIS["dados"] = {"whatsapp_versao": "2.26"}
         p = Pagina()
         try:
             pg = p.abrir("/#/canais", 1800)
-            self.assertTrue(pg.is_visible("#cn_site"), "abre sozinho quando já tem algo")
+            pg.click('.cn-chip[data-etapa="1"]'); pg.wait_for_timeout(300)
+            self.assertTrue(pg.is_visible("#cn_whatsapp_versao"), "abre sozinho quando já tem algo")
         finally:
             p.fechar()
 
@@ -3814,7 +3825,7 @@ class ConectarCanais(unittest.TestCase):
         p = Pagina()
         try:
             pg = p.abrir("/#/canais", 1800)
-            pg.click('.cn-chip[data-etapa="4"]'); pg.wait_for_timeout(300)
+            pg.click('.cn-chip[data-etapa="3"]'); pg.wait_for_timeout(300)
             txt = pg.inner_text("#main")
             self.assertEqual(len(pg.query_selector_all(".cn-passo")), 5)
             for palavra in ("Criar ou entrar na conta da Meta", "Conectar o Instagram", "Conectar o WhatsApp"):
@@ -3834,7 +3845,7 @@ class ConectarCanais(unittest.TestCase):
         p = Pagina()
         try:
             pg = p.abrir("/#/canais", 1800)
-            pg.click('.cn-chip[data-etapa="3"]'); pg.wait_for_timeout(300)
+            pg.click('.cn-chip[data-etapa="2"]'); pg.wait_for_timeout(300)
             self.assertFalse(pg.is_visible("#cnPersona"))
             pg.click("#cnGerar"); pg.wait_for_timeout(200)
             t = pg.input_value("#cnPersona")
@@ -3847,12 +3858,155 @@ class ConectarCanais(unittest.TestCase):
             p.fechar()
 
     def test_texto_do_cliente_nunca_vira_html(self):
-        CANAIS["dados"] = {"empresa_nome": "<b>Imune</b>", "dono_nome": "<img src=x onerror=alert(1)>"}
+        CANAIS["dados"] = {"empresa_nome": "<b>Imune</b>", "instagram_arroba": "<img src=x onerror=alert(1)>"}
         p = Pagina()
         try:
             pg = p.abrir("/#/canais", 1800)
-            self.assertEqual(pg.input_value("#cn_dono_nome"), "<img src=x onerror=alert(1)>")
+            self.assertEqual(pg.input_value("#cn_instagram_arroba"), "<img src=x onerror=alert(1)>")
             self.assertIsNone(pg.query_selector("#main img")); self.assertIsNone(pg.query_selector("#main .cn b:text('Imune')"))
+            self.assertEqual(p.erros, [])
+        finally:
+            p.fechar()
+
+
+class MeuCadastro(unittest.TestCase):
+    """30/11/2026 (pedido do Ricardo): aba Meu cadastro no começo do menu; os dados entram nas mensagens na hora de enviar."""
+
+    PRONTO = {"tipo_conta": "empresa", "dono_nome": "João da Silva", "dono_celular": "(45) 99999-0000", "empresa_nome": "Oficina Alfa"}
+    MSG = "Olá, tudo bem? Aqui é da Oficina Alfa. Vi o perfil de vocês. Posso mostrar?"
+    SAI = "Olá, tudo bem? Aqui é João, da Oficina Alfa. Vi o perfil de vocês. Posso mostrar?"
+
+    def setUp(self):
+        SITUACAO.clear(); FALHAR.clear()
+        CADASTRO.clear(); CADASTRO.update({"dados": {}, "empresa_conta": "Oficina Alfa", "atualizado_em": None})
+        self.empresas = json.loads(json.dumps(EMPRESAS_P))
+        EMPRESAS_P[0]["email"] = "contato@clinica.exemplo"
+        EMPRESAS_P[0]["campanhas"] = [{"id": "c1", "nome": "Sites", "prioridade": "alta", "idioma": "pt", "mensagem_pt": self.MSG}]
+
+    def tearDown(self):
+        CADASTRO.clear(); FALHAR.clear(); SITUACAO.clear(); EMPRESAS_P[:] = self.empresas
+
+    def salvas(self, p):
+        return [a for n, a in p.args if n == "nexo_meu_cadastro_salvar"]
+
+    def test_fica_logo_depois_do_inicio_e_o_inicio_chama_para_preencher(self):
+        for largura in (1440, 390):
+            p = Pagina(largura=largura)
+            try:
+                pg = p.abrir("/#/inicio", 1800)
+                menu = pg.eval_on_selector_all("#nav a", "xs => xs.map(x => x.getAttribute('href'))")
+                self.assertEqual(menu[:2], ["#/inicio", "#/cadastro"])
+                self.assertIn("Faça o seu cadastro", pg.inner_text(".cad-chamada"))
+                pg.click(".cad-chamada a"); pg.wait_for_timeout(700)
+                self.assertTrue(pg.evaluate("location.hash").startswith("#/cadastro"))
+                self.assertTrue(pg.is_visible("#cad_dono_nome"))
+                self.assertEqual(pg.input_value("#cad_empresa_nome"), "Oficina Alfa", "o nome da conta vem sugerido")
+                self.assertIsNone(pg.query_selector("#main input[type=password]"))
+                self.assertTrue(pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"), f"estoura em {largura}")
+                self.assertEqual(p.erros, [])
+            finally:
+                p.fechar()
+
+    def test_mostra_o_que_falta_no_proprio_campo_e_so_salva_completo(self):
+        p = Pagina()
+        try:
+            pg = p.abrir("/#/cadastro", 1800)
+            pg.click("#cadSalvar"); pg.wait_for_timeout(300)
+            self.assertEqual(pg.inner_text('[data-erro="dono_nome"]').strip(), "Preencha este campo.")
+            self.assertEqual(pg.evaluate("document.activeElement.id"), "cad_dono_nome")
+            self.assertEqual(pg.get_attribute("#cad_dono_nome", "aria-invalid"), "true")
+            pg.fill("#cad_dono_nome", "João da Silva"); pg.fill("#cad_dono_celular", "123")
+            pg.click("#cadSalvar"); pg.wait_for_timeout(300)
+            self.assertIn("use o DDD", pg.inner_text('[data-erro="dono_celular"]'))
+            self.assertEqual(self.salvas(p), [])
+            pg.fill("#cad_dono_celular", "(45) 99999-0000"); pg.click("#cadSalvar"); pg.wait_for_timeout(600)
+            self.assertEqual(self.salvas(p)[-1]["p_dados"], self.PRONTO)
+            self.assertEqual(pg.inner_text("#cadEstado"), "Cadastro salvo.")
+            self.assertEqual(p.erros, [])
+        finally:
+            p.fechar()
+
+    def test_a_previa_muda_enquanto_digita_e_o_inicio_mostra_como_se_apresenta(self):
+        p = Pagina()
+        try:
+            pg = p.abrir("/#/cadastro", 1800)
+            pg.fill("#cad_dono_nome", "João da Silva"); pg.fill("#cad_dono_celular", "(45) 99999-0000")
+            self.assertEqual(pg.inner_text("#cadPreviaTexto"), self.SAI)
+            self.assertIn("Clínica Teste", pg.inner_text("#cadPreviaRotulo"))
+            pg.fill("#cad_nome_mensagem", "Joca")
+            self.assertIn("Aqui é Joca, da Oficina Alfa.", pg.inner_text("#cadPreviaTexto"))
+            pg.fill("#cad_nome_mensagem", "")
+            pg.click("#cadSalvar"); pg.wait_for_timeout(600)
+            pg.evaluate("location.hash = '#/inicio'"); pg.wait_for_timeout(700)
+            self.assertIn("Suas mensagens se apresentam como João, da Oficina Alfa.", pg.inner_text(".cad-chamada"))
+            self.assertEqual(p.erros, [])
+        finally:
+            p.fechar()
+
+    def test_conta_propria_esconde_os_dados_de_empresa(self):
+        p = Pagina()
+        try:
+            pg = p.abrir("/#/cadastro", 1800)
+            pg.click('[data-tipo="pessoa"]'); pg.wait_for_timeout(200)
+            self.assertIsNone(pg.query_selector("#cad_empresa_nome")); self.assertIsNone(pg.query_selector("#cad_cnpj"))
+            pg.fill("#cad_dono_nome", "Bia Souza"); pg.fill("#cad_dono_celular", "45988887777"); pg.click("#cadSalvar"); pg.wait_for_timeout(600)
+            self.assertEqual(self.salvas(p)[-1]["p_dados"], {"tipo_conta": "pessoa", "dono_nome": "Bia Souza", "dono_celular": "45988887777"})
+        finally:
+            p.fechar()
+
+    def test_os_dados_entram_em_tudo_que_envia_ou_copia(self):
+        CADASTRO["dados"] = dict(self.PRONTO)
+        p = Pagina()
+        try:
+            pg = p.abrir("/#/enviar", 1800)
+            self.assertEqual(pg.inner_text(".fila-msg").strip(), self.SAI)
+            self.assertIn(urllib.parse.quote(self.SAI, safe="!'()*"), pg.get_attribute(".fila-enviar", "href"))
+            pg.click("[data-fila-ficha]"); pg.wait_for_timeout(900)
+            links = pg.eval_on_selector_all("#drawer a[data-copia]", "xs => xs.map(x => x.href)")
+            wa = next(h for h in links if h.startswith("https://wa.me/"))
+            self.assertEqual(urllib.parse.unquote(wa.split("?text=")[1]), self.SAI)
+            email = urllib.parse.unquote(next(h for h in links if h.startswith("mailto:")).split("?body=")[1])
+            self.assertEqual(email, self.SAI + "\n\nJoão da Silva\nOficina Alfa\n(45) 99999-0000")
+            self.assertIn(self.SAI, pg.inner_text("#fAba"))
+            self.assertEqual(p.erros, [])
+        finally:
+            p.fechar()
+
+    def test_sem_a_funcao_no_banco_o_painel_continua_como_antes(self):
+        CADASTRO.clear()
+        p = Pagina()
+        try:
+            pg = p.abrir("/#/inicio", 1800)
+            self.assertIsNone(pg.query_selector(".cad-chamada"))
+            pg.evaluate("location.hash = '#/enviar'"); pg.wait_for_timeout(700)
+            self.assertEqual(pg.inner_text(".fila-msg").strip(), self.MSG, "a mensagem sai como está no banco")
+            pg.evaluate("location.hash = '#/cadastro'"); pg.wait_for_timeout(700)
+            self.assertIn("Não deu para abrir o cadastro agora", pg.inner_text("#main"))
+            self.assertEqual(p.erros, [])
+        finally:
+            p.fechar()
+
+    def test_erro_ao_salvar_avisa_e_nao_perde_o_que_foi_digitado(self):
+        FALHAR["cadastro"] = "sem_permissao"
+        p = Pagina()
+        try:
+            pg = p.abrir("/#/cadastro", 1800)
+            pg.fill("#cad_dono_nome", "João da Silva"); pg.fill("#cad_dono_celular", "(45) 99999-0000"); pg.click("#cadSalvar"); pg.wait_for_timeout(700)
+            self.assertIn("papel não permite", pg.inner_text("#toast"))
+            self.assertEqual(pg.input_value("#cad_dono_nome"), "João da Silva")
+            self.assertTrue(pg.is_enabled("#cadSalvar"))
+        finally:
+            p.fechar()
+
+    def test_texto_digitado_nunca_vira_html(self):
+        CADASTRO["dados"] = {"tipo_conta": "empresa", "dono_nome": "<img src=x onerror=alert(1)>", "dono_celular": "45999990000", "empresa_nome": "<b>Alfa</b>"}
+        p = Pagina()
+        try:
+            pg = p.abrir("/#/cadastro", 1800)
+            self.assertEqual(pg.input_value("#cad_dono_nome"), "<img src=x onerror=alert(1)>")
+            self.assertIsNone(pg.query_selector("#main .cad img"))
+            pg.evaluate("location.hash = '#/inicio'"); pg.wait_for_timeout(700)
+            self.assertIsNone(pg.query_selector(".cad-chamada img")); self.assertIsNone(pg.query_selector(".cad-chamada b b"))
             self.assertEqual(p.erros, [])
         finally:
             p.fechar()
