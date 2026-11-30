@@ -355,7 +355,7 @@ tbody tr{cursor:pointer;transition:background var(--t)} tbody tr:hover{backgroun
 <script src="assets/links.js?v=20261119n"></script>
 <script src="assets/leads.js?v=20261118k"></script>
 <script src="assets/sdr.js?v=20261125e"></script>
-<script src="assets/cadastro.js?v=20261130a"></script>
+<script src="assets/cadastro.js?v=20261130b"></script>
 <script src="assets/canais.js?v=20261130a"></script>
 <script src="assets/conversas.js?v=20261128a"></script>
 <script src="assets/plano.js?v=20261128b"></script>
@@ -431,8 +431,19 @@ function toast(t, erro = false) { const el = $("#toast"); el.textContent = t; el
 async function rpc(fn, args = {}) {
   if (MOCK) return MOCK(fn, args);
   const { data, error } = await sb.rpc(fn, args);
-  if (error) { if (/sem_login|JWT/i.test(error.message)) { await sb.auth.signOut(); mostrarLogin(); } throw error; }
+  if (error) {
+    if (/sem_login|JWT/i.test(error.message)) { await sb.auth.signOut(); mostrarLogin(); }
+    else if (/permission denied for function/i.test(error.message) && !(await sb.auth.getSession()).data.session) sessaoAcabou();
+    throw error;
+  }
   return data;
+}
+// Sessão encerrada em outra aba ou em outro aparelho (30/11/2026): o painel ficava aberto, mas nenhum botão funcionava.
+function sessaoAcabou() {
+  if (!S.agente || S.saindo) return;   // na tela de entrada, ou saindo pelo botão Sair, não há o que avisar
+  S.saindo = true;
+  try { sessionStorage.setItem("prospect.sessaoAcabou", "1"); } catch {}
+  location.reload();
 }
 const hoje = () => new Date().toLocaleDateString("en-CA", { timeZone: FUSO });
 const somaDias = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString("en-CA", { timeZone: FUSO }); };
@@ -1229,7 +1240,9 @@ $("#formLogin").onsubmit = async ev => {
 // Logo e cores: a mesma janela do NEXO System (assets/aparencia.js), com o contexto do Prospect.
 window.AP_CTX = { agente: () => S.agente, logo: () => S.logo, guardarLogo: v => { S.logo = v; }, aviso: m => toast(m) };
 $$("[data-marca]").forEach(b => b.addEventListener("click", abrirAparencia));
-$$("[data-sair]").forEach(b => b.onclick = async () => { await sb.auth.signOut(); location.reload(); });
+$$("[data-sair]").forEach(b => b.onclick = async () => { S.saindo = true; await sb.auth.signOut(); location.reload(); });
+if (sb?.auth?.onAuthStateChange) sb.auth.onAuthStateChange(evento => { if (evento === "SIGNED_OUT") sessaoAcabou(); });
+try { if (sessionStorage.getItem("prospect.sessaoAcabou")) { sessionStorage.removeItem("prospect.sessaoAcabou"); $("#lErro").textContent = "Sua sessão acabou. Entre de novo."; } } catch {}
 async function iniciar() {
   $$("[data-logo]").forEach(x => x.innerHTML = LOGO); $$("[data-ic]").forEach(x => x.outerHTML = ic(x.dataset.ic));
   $$("[data-ursa]").forEach(x => x.innerHTML = URSA_SVG);

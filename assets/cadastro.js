@@ -10,7 +10,7 @@
 // campo: [rótulo, tipo, dica, autocomplete]
 const CAD_CAMPOS = {
   dono_nome: ["Seu nome completo", "text", "", "name"],
-  nome_mensagem: ["Como você quer ser chamado nas mensagens", "text", "Vazio = o seu primeiro nome.", "nickname"],
+  nome_mensagem: ["Como você quer ser chamado nas mensagens", "text", "Só o nome: a empresa entra sozinha. Vazio = o seu primeiro nome.", "nickname"],
   dono_celular: ["Seu WhatsApp (com DDD)", "tel", "Ex.: (45) 99999-0000", "tel"],
   dono_email: ["Seu e-mail", "email", "Se for conectar o WhatsApp, os códigos da Meta chegam aqui.", "email"],
   empresa_nome: ["Nome da empresa", "text", "Como quer aparecer nas mensagens.", "organization"],
@@ -33,7 +33,13 @@ const cadCompleto = d => !!d && !cadFalta(d).length;
 // ---------------------------------------------------------------- as mensagens
 // Troca de letra por letra (mantém o tamanho do texto, para achar o ponto certo no original).
 const cadSemAcento = s => Array.from(String(s || ""), c => c.normalize("NFD")[0].toLowerCase()).join("");
-const cadNomeCurto = d => cadTxt(d?.nome_mensagem) || cadTxt(d?.dono_nome).split(/\s+/)[0] || "";
+function cadNomeCurto(d) {
+  let nome = cadTxt(d?.nome_mensagem);
+  const empresa = cadSemAcento(cadTxt(d?.empresa_nome)), onde = empresa ? cadSemAcento(nome).indexOf(empresa) : -1;
+  // "Ana, da Empresa X" neste campo sairia "Ana, da Empresa X, da Empresa X": fica só o que vem antes da empresa.
+  if (onde >= 0) nome = nome.slice(0, onde).replace(/(?:[\s,|–-]|\s(?:da|do|de))+$/i, "").trim();
+  return nome || cadTxt(d?.dono_nome).split(/\s+/)[0] || "";
+}
 const cadTemPalavra = (texto, palavra) => new RegExp(`(^|[^a-z0-9])${palavra.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^a-z0-9])`).test(texto);
 const cadArtigo = empresa => /^(grupo|studio|estudio|instituto|escritorio|salao|mercado|supermercado|laboratorio|atelie|centro|restaurante|hotel|colegio|consultorio)\b/.test(cadSemAcento(empresa)) ? "do" : "da";
 
@@ -147,7 +153,7 @@ async function cadastroTela(el) {
         <section class="cad-previa" aria-labelledby="cadPreviaH"><h3 id="cadPreviaH">Como a mensagem sai</h3><div class="peq muted" id="cadPreviaRotulo">${esc(ex.rotulo)}</div><div class="msg" id="cadPreviaTexto">${esc(ex.texto)}</div>
           <p class="peq muted">O seu nome entra na hora de enviar ou copiar, também nas mensagens já prontas. Quando a mensagem já se apresenta de outro jeito, o texto fica como está. No e-mail, entra a sua assinatura.</p></section>
         <p class="peq muted">Não coloque senha, código, CPF nem data de nascimento: o cadastro não guarda esses dados.</p>
-        ${pode ? `<div class="cn-rodape"><span class="muted peq" id="cadEstado" aria-live="polite">${cadCompleto(S.cadastro.dados) ? "Cadastro salvo." : "Os campos com * são obrigatórios."}</span><button type="submit" class="btn pri" id="cadSalvar">Salvar cadastro</button></div>` : ""}
+        ${pode ? `<div class="cn-rodape"><span class="muted peq" id="cadEstado" aria-live="polite">${S.cadastro.dados?.tipo_conta ? "Cadastro salvo." : cadCompleto(S.cadastro.dados) ? "Confira os dados e clique em Salvar cadastro." : "Os campos com * são obrigatórios."}</span><button type="submit" class="btn pri" id="cadSalvar">Salvar cadastro</button></div>` : ""}
       </form></div>`;
     ligar();
   };

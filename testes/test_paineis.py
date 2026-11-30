@@ -4012,6 +4012,81 @@ class MeuCadastro(unittest.TestCase):
             p.fechar()
 
 
+    def test_empresa_no_campo_do_nome_nao_repete_e_o_status_pede_para_salvar(self):
+        CADASTRO["dados"] = {**self.PRONTO, "nome_mensagem": "João, da Oficina Alfa"}
+        p = Pagina()
+        try:
+            pg = p.abrir("/#/inicio", 1800)
+            self.assertIn("Suas mensagens se apresentam como João, da Oficina Alfa.", pg.inner_text(".cad-chamada"))
+            self.assertNotIn("Alfa, da Oficina", pg.inner_text(".cad-chamada"))
+        finally:
+            p.fechar()
+        CADASTRO["dados"] = {k: v for k, v in self.PRONTO.items() if k != "tipo_conta"}   # veio do Conectar canais: nunca salvo aqui
+        p = Pagina()
+        try:
+            pg = p.abrir("/#/cadastro", 1800)
+            self.assertEqual(pg.inner_text("#cadEstado"), "Confira os dados e clique em Salvar cadastro.")
+            pg.click("#cadSalvar"); pg.wait_for_timeout(600)
+            self.assertEqual(pg.inner_text("#cadEstado"), "Cadastro salvo.")
+        finally:
+            p.fechar()
+
+
+class SessaoEncerrada(unittest.TestCase):
+    """30/11/2026: o Ricardo saiu em um lugar e o painel aberto no outro parou de responder, sem avisar."""
+
+    def abrir(self):
+        SITUACAO.clear()
+        p = Pagina(logado=False)
+        sessao = {"access_token": "teste.teste.teste", "token_type": "bearer", "expires_in": 3600, "expires_at": int(time.time()) + 3600,
+                  "refresh_token": "teste", "user": {"id": "u-teste", "aud": "authenticated", "role": "authenticated", "email": "teste@exemplo.com"}}
+        # grava a sessão só na primeira vez: depois de sair, recarregar não a devolve
+        p.ctx.add_init_script("if (!sessionStorage.getItem('ja')) { sessionStorage.setItem('ja', '1'); localStorage.setItem(%s, %s); }" % (json.dumps(CHAVE_SESSAO), json.dumps(json.dumps(sessao))))
+        pg = p.abrir("/#/inicio", 1800)
+        self.assertTrue(pg.is_visible("#telaApp"))
+        return p, pg
+
+    def test_sessao_encerrada_volta_para_a_entrada_e_diz_o_motivo(self):
+        p, pg = self.abrir()
+        try:
+            pg.evaluate("() => { sb.auth.signOut(); }"); pg.wait_for_timeout(2500)
+            self.assertTrue(pg.is_visible("#lEmail")); self.assertFalse(pg.is_visible("#telaApp"))
+            self.assertEqual(pg.inner_text("#lErro"), "Sua sessão acabou. Entre de novo.")
+        finally:
+            p.fechar()
+
+    def test_pedido_recusado_sem_sessao_tambem_leva_para_a_entrada(self):
+        p, pg = self.abrir()
+        try:
+            pg.evaluate("(k) => localStorage.removeItem(k)", CHAVE_SESSAO)   # a sessão sumiu sem aviso (outra aba)
+            p.ctx.route("**/rest/v1/rpc/nexo_prospect_tarefas", lambda r: r.fulfill(status=401, content_type="application/json",
+                        body='{"code":"42501","message":"permission denied for function nexo_prospect_tarefas"}'))
+            pg.evaluate("() => { rpc('nexo_prospect_tarefas', {}).catch(() => {}); }"); pg.wait_for_timeout(2500)
+            self.assertTrue(pg.is_visible("#lEmail"))
+            self.assertIn("sessão acabou", pg.inner_text("#lErro"))
+        finally:
+            p.fechar()
+
+    def test_sair_pelo_botao_nao_mostra_aviso_de_sessao(self):
+        p, pg = self.abrir()
+        try:
+            pg.locator(".side-f [data-sair]").click(); pg.wait_for_timeout(2500)
+            self.assertTrue(pg.is_visible("#lEmail"))
+            self.assertEqual(pg.inner_text("#lErro").strip(), "")
+        finally:
+            p.fechar()
+
+    def test_recusa_com_sessao_ativa_continua_no_painel(self):
+        p, pg = self.abrir()
+        try:
+            p.ctx.route("**/rest/v1/rpc/nexo_prospect_tarefas", lambda r: r.fulfill(status=403, content_type="application/json",
+                        body='{"code":"42501","message":"permission denied for function nexo_prospect_tarefas"}'))
+            pg.evaluate("() => { rpc('nexo_prospect_tarefas', {}).catch(() => {}); }"); pg.wait_for_timeout(1200)
+            self.assertTrue(pg.is_visible("#telaApp"))
+        finally:
+            p.fechar()
+
+
 class PlanoAnual(unittest.TestCase):
     """24/11/2026 (pedido do Ricardo): plano anual com desconto em cada plano, escolhido em Meu plano; o Master muda o preço."""
 
