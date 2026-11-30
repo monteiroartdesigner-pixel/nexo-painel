@@ -49,7 +49,7 @@ function appPintar() {
     b.title = appDetalhe(p);
     b.setAttribute("aria-label", `${rotulo}. ${appDetalhe(p)}`);
   });
-  appIcone(p.total);
+  appIcone(p.total + (typeof abFalhou === "function" && abFalhou() ? 1 : 0));   // busca que não rodou também conta no ícone
 }
 
 function appPassos() {

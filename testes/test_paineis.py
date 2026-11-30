@@ -216,6 +216,7 @@ def rod_rpc(nome, args):
 CANAIS = {"dados": {}, "passos": {}, "atualizado_em": None}   # nexo_canais_cadastro / nexo_canais_salvar
 CADASTRO = {}   # nexo_meu_cadastro: cada teste monta (vazio = banco sem a função)
 LINKS = {}      # nexo_meus_links: {"lista": [...]} (vazio = banco sem a função)
+CONFERENCIA = {}   # nexo_busca_conferencia: cada teste monta (vazio = banco sem a função)
 
 
 def sdr_cfg_inicial():
@@ -381,6 +382,8 @@ def rpc_falso(nome, args, com_onca=True, master=False):
             anteriores = (anteriores + [nome_antes])[-5:]   # como o banco faz
         CADASTRO["dados"] = {**args["p_dados"], **({"empresa_anteriores": anteriores} if anteriores else {})}; CADASTRO["atualizado_em"] = "2026-11-30T15:00:00Z"
         return {"ok": True}
+    if nome == "nexo_busca_conferencia" and CONFERENCIA:
+        return json.loads(json.dumps(CONFERENCIA))
     if nome == "nexo_meus_links" and LINKS:
         return json.loads(json.dumps(LINKS["lista"]))
     if nome == "nexo_meu_link_salvar" and LINKS:
@@ -4552,6 +4555,153 @@ class MenuEmGrupos(unittest.TestCase):
                 self.assertEqual(p.erros, [])
             finally:
                 p.fechar()
+
+
+class AvisoDeBusca(unittest.TestCase):
+    """30/11/2026 (pedido do Ricardo): se a busca das 06:10, 12:10 ou 18:10 não rodar, o aplicativo avisa."""
+
+    def conferencia(self, previstas=7, feitas=0, contas=(), master=True, pedido=None, horas_atras=1):
+        quando = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=horas_atras)
+        return {"horario": quando.isoformat(), "turno": "tarde", "minhas": {"previstas": previstas, "feitas": feitas},
+                "contas": [{"nome": n, "previstas": 2} for n in contas], "master": master, "pedido_em": pedido}
+
+    def setUp(self):
+        SITUACAO.clear(); FALHAR.clear(); CONFERENCIA.clear()
+
+    def tearDown(self):
+        CONFERENCIA.clear()
+
+    def foto(self, pg, nome):
+        if os.environ.get("NEXO_FOTOS"):
+            pg.screenshot(path=os.path.join(os.environ["NEXO_FOTOS"], nome + ".png"))
+
+    def abrir(self, largura=1440, tema=None, caminho="/#/inicio"):
+        p = Pagina(largura=largura, master=True, local={"nexo.tema": tema} if tema else None)
+        self.pedidos_rodada = []
+        def rodada(route, req):
+            self.pedidos_rodada.append(req.post_data)
+            route.fulfill(status=200, content_type="application/json", body='{"acao":"buscar","disparado":true}')
+        p.ctx.route("**/functions/v1/nexo-rodada", rodada)
+        return p, p.abrir(caminho, 1800)
+
+    def test_aviso_vermelho_quando_as_suas_buscas_nao_rodam_no_computador_e_no_celular(self):
+        CONFERENCIA.update(self.conferencia(contas=("Cliente Um", "Cliente Dois", "Cliente Três", "Cliente Quatro", "Cliente Cinco")))
+        for largura, tema in ((1440, "escuro"), (390, "claro"), (390, "cafe")):
+            p, pg = self.abrir(largura, tema)
+            try:
+                if largura == 390:
+                    p.page.set_viewport_size({"width": 390, "height": 844}); pg.wait_for_timeout(300)
+                texto = pg.inner_text("#abFaixa")
+                self.assertIn("não foi feita", texto); self.assertIn("Nenhuma das suas 7 buscas deste horário rodou.", texto)
+                self.assertIn("Cliente Um, Cliente Dois, Cliente Três e mais 2", texto)
+                self.assertIsNotNone(pg.query_selector("#abFaixa .ab-aviso.grave"))
+                self.assertTrue(pg.is_visible("#abBuscar"))
+                self.assertTrue(pg.title().startswith("⚠ ") or " ⚠ " in pg.title(), pg.title())
+                menu = "#bottom" if largura == 390 else "#nav"
+                self.assertEqual(pg.inner_text(f'{menu} a[href="#/campanhas"] .ab-cnt'), "!")
+                self.assertLessEqual(pg.evaluate("document.documentElement.scrollWidth"), largura)
+                self.foto(pg, f"aviso-{tema}-{largura}")
+                cores = pg.evaluate("() => [...document.querySelectorAll('#abFaixa .btn.ghost')].map(b => getComputedStyle(b).color)")
+                self.assertTrue(cores and all(c == 'rgb(255, 255, 255)' for c in cores), (tema, cores))
+                for rota in ("links", "conversas", "crm"):   # telas que se redesenham: o aviso continua
+                    pg.evaluate("r => { location.hash = '#/' + r; }", rota); pg.wait_for_timeout(700)
+                    self.assertTrue(pg.is_visible("#abFaixa"), rota)
+                self.assertEqual(p.erros, [])
+            finally:
+                p.fechar()
+
+    def test_o_botao_pede_confirmacao_e_depois_mostra_que_a_busca_foi_pedida(self):
+        CONFERENCIA.update(self.conferencia())
+        p, pg = self.abrir()
+        try:
+            pg.click("#abBuscar"); pg.wait_for_timeout(300)
+            self.assertIn("usa o limite do seu plano", pg.inner_text("#modal"))
+            pg.click("#modal [data-fechar]"); pg.wait_for_timeout(300)
+            self.assertEqual(self.pedidos_rodada, [], "cancelar não pede busca")
+            pg.click("#abBuscar"); pg.wait_for_timeout(300)
+            CONFERENCIA["pedido_em"] = datetime.datetime.now(datetime.timezone.utc).isoformat()   # o banco passa a mostrar o pedido
+            pg.click("#mOk"); pg.wait_for_timeout(1500)
+            self.assertEqual([json.loads(x) for x in self.pedidos_rodada], [{"acao": "buscar"}])
+            self.assertIn("Busca pedida às", pg.inner_text("#abFaixa"))
+            self.assertIsNone(pg.query_selector("#abBuscar"), "não deixa pedir duas vezes seguidas")
+            self.assertEqual(p.erros, [])
+        finally:
+            p.fechar()
+
+    def test_pedido_antigo_sem_resultado_libera_o_botao_de_novo(self):
+        CONFERENCIA.update(self.conferencia(pedido=(datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(minutes=50)).isoformat()))
+        p, pg = self.abrir()
+        try:
+            self.assertIn("ainda não trouxe resultado", pg.inner_text("#abFaixa")); self.assertTrue(pg.is_visible("#abBuscar"))
+        finally:
+            p.fechar()
+
+    def test_so_clientes_sem_busca_o_aviso_e_amarelo_e_quando_resolve_ele_some(self):
+        CONFERENCIA.update(self.conferencia(feitas=7, contas=("Cliente Seis",)))
+        p, pg = self.abrir()
+        try:
+            self.assertIn("não rodou para 1 cliente", pg.inner_text("#abFaixa")); self.assertIn("As suas rodaram.", pg.inner_text("#abFaixa"))
+            self.assertIsNone(pg.query_selector("#abFaixa .ab-aviso.grave"))
+            CONFERENCIA["contas"] = []
+            pg.evaluate("abAtualizar()"); pg.wait_for_timeout(900)
+            self.assertIsNone(pg.query_selector("#abFaixa")); self.assertIsNone(pg.query_selector("#nav .ab-cnt"))
+            self.assertNotIn("⚠", pg.title())
+            self.assertEqual(p.erros, [])
+        finally:
+            p.fechar()
+
+    def test_sem_falha_sem_busca_prevista_ou_sem_a_funcao_nao_aparece_nada(self):
+        for caso in (self.conferencia(feitas=2), self.conferencia(previstas=0), {}):
+            CONFERENCIA.clear(); CONFERENCIA.update(caso)
+            p, pg = self.abrir()
+            try:
+                self.assertIsNone(pg.query_selector("#abFaixa"), caso); self.assertIsNone(pg.query_selector(".ab-cnt"), caso)
+                self.assertEqual(p.erros, [])
+            finally:
+                p.fechar()
+
+    def test_agora_nao_esconde_ate_a_proxima_busca_e_o_sinal_fica_no_menu(self):
+        CONFERENCIA.update(self.conferencia())
+        p, pg = self.abrir()
+        try:
+            pg.click("#abDepois"); pg.wait_for_timeout(300)
+            self.assertIsNone(pg.query_selector("#abFaixa")); self.assertIsNotNone(pg.query_selector("#nav .ab-cnt"))
+            CONFERENCIA.update(self.conferencia(horas_atras=0.1))   # outro horário falhou
+            pg.evaluate("abAtualizar()"); pg.wait_for_timeout(900)
+            self.assertTrue(pg.is_visible("#abFaixa"))
+        finally:
+            p.fechar()
+
+    def test_cliente_ve_o_aviso_sem_botao_e_sem_nomes_de_outras_contas(self):
+        CONFERENCIA.update(self.conferencia(previstas=1, master=False, contas=("Nome Que Não Pode Aparecer",)))
+        p, pg = self.abrir()
+        try:
+            texto = pg.inner_text("#abFaixa")
+            self.assertIn("A sua busca deste horário não rodou.", texto); self.assertIn("Avise pelo Suporte.", texto)
+            self.assertNotIn("Nome Que Não Pode Aparecer", texto); self.assertIsNone(pg.query_selector("#abBuscar"))
+        finally:
+            p.fechar()
+
+    def test_nome_de_cliente_nunca_vira_html(self):
+        CONFERENCIA.update(self.conferencia(feitas=7, contas=("<img src=x onerror=alert(1)>",)))
+        p, pg = self.abrir()
+        try:
+            self.assertIsNone(pg.query_selector("#abFaixa img")); self.assertEqual(p.erros, [])
+        finally:
+            p.fechar()
+
+    def test_aviso_do_computador_uma_vez_por_horario(self):
+        CONFERENCIA.update(self.conferencia())
+        p = Pagina(largura=1440, master=True)
+        p.ctx.add_init_script("window.__avisos = []; window.Notification = class { constructor(t, o) { window.__avisos.push([t, o.body]); } close() {} static permission = 'granted'; static requestPermission() { return Promise.resolve('granted'); } };")
+        try:
+            pg = p.abrir("/#/inicio", 1800)
+            pg.evaluate("abAtualizar()"); pg.wait_for_timeout(700)
+            pg.evaluate("location.hash = '#/crm'"); pg.wait_for_timeout(700)
+            avisos = pg.evaluate("window.__avisos")
+            self.assertEqual(len(avisos), 1, avisos); self.assertIn("não foi feita", avisos[0][1])
+        finally:
+            p.fechar()
 
 
 class SessaoEncerrada(unittest.TestCase):

@@ -46,7 +46,7 @@
 <link rel="stylesheet" href="assets/links.css?v=20261117c">
 <link rel="stylesheet" href="assets/leads.css?v=20261118a">
 <link rel="stylesheet" href="assets/leads-prospect.css?v=20261118a">
-<link rel="stylesheet" href="assets/sdr.css?v=20261130e">
+<link rel="stylesheet" href="assets/sdr.css?v=20261130g">
 <link rel="stylesheet" href="assets/explicador.css?v=20261128a">
 <script src="assets/aparencia.js?v=20261119w"></script>
 <style>
@@ -371,6 +371,7 @@ tbody tr{cursor:pointer;transition:background var(--t)} tbody tr:hover{backgroun
 <script src="assets/sdr.js?v=20261125e"></script>
 <script src="assets/cadastro.js?v=20261130f"></script>
 <script src="assets/meus-links.js?v=20261130d"></script>
+<script src="assets/aviso-busca.js?v=20261130g"></script>
 <script src="assets/canais.js?v=20261130a"></script>
 <script src="assets/conversas.js?v=20261130e"></script>
 <script src="assets/plano.js?v=20261128b"></script>
@@ -379,7 +380,7 @@ tbody tr{cursor:pointer;transition:background var(--t)} tbody tr:hover{backgroun
 <script src="assets/explicador.js?v=20261128a"></script>
 <script src="assets/suporte.js?v=20261119n"></script>
 <script src="assets/master-clientes.js?v=20261130c"></script>
-<script src="assets/app-instalar.js?v=20261129a"></script>
+<script src="assets/app-instalar.js?v=20261130g"></script>
 <script src="assets/fila-envio.js?v=20261129c"></script>
 <script src="assets/rodizio.js?v=20261126a"></script>
 <script src="assets/vendedora.js?v=20261126a"></script>
@@ -546,13 +547,14 @@ function menuEmGrupos() {
 }
 function pintarNav() {
   const r = rotaAtual(), pend = S.tarefas.filter(t => !t.feita && t.vence_em <= hoje()).length;
-  const item = ([k, n, i]) => `<a href="#/${k}" ${r === k ? 'aria-current="page"' : ""} class="${modTrancado(k) ? "trancado" : ""}${k === "master" ? " nav-master" : ""}${k === "crm" ? " nav-forte" : ""}">${ic(i)}<span>${n}</span>${k === "tarefas" && pend ? `<b class="cnt">${pend}</b>` : ""}${k === "enviar" && !modTrancado(k) && typeof filaLista === "function" && filaLista().length ? `<b class="cnt neutro" title="Mensagens prontas para enviar">${filaLista().length}</b>` : ""}${k === "conversas" && typeof cvAguardando === "function" && cvAguardando() ? `<b class="cnt" title="Leads quentes aguardando você">${cvAguardando()}</b>` : ""}</a>`;
+  const item = ([k, n, i]) => `<a href="#/${k}" ${r === k ? 'aria-current="page"' : ""} class="${modTrancado(k) ? "trancado" : ""}${k === "master" ? " nav-master" : ""}${k === "crm" ? " nav-forte" : ""}">${ic(i)}<span>${n}</span>${k === "tarefas" && pend ? `<b class="cnt">${pend}</b>` : ""}${k === "enviar" && !modTrancado(k) && typeof filaLista === "function" && filaLista().length ? `<b class="cnt neutro" title="Mensagens prontas para enviar">${filaLista().length}</b>` : ""}${k === "campanhas" && typeof abAvisoNoMenu === "function" ? abAvisoNoMenu() : ""}${k === "conversas" && typeof cvAguardando === "function" && cvAguardando() ? `<b class="cnt" title="Leads quentes aguardando você">${cvAguardando()}</b>` : ""}</a>`;
   $("#nav").innerHTML = menuEmGrupos().map(([t, ms], i) => `${t ? `<p class="nav-grupo">${t}</p>` : i ? `<hr class="nav-linha">` : ""}${ms.map(item).join("")}`).join("");
   const posicao = m => { const i = MENU_CELULAR.indexOf(m[0]); return i < 0 ? 0 : i; };
   $("#bottom").innerHTML = [...MODS].sort((a, b) => posicao(a) - posicao(b)).map(m => item([m[0], m[3] || m[1], m[2]])).join("");
   const bx = $("#bottom"), ca = $("a[aria-current]", bx);   // a aba aberta fica à vista na barra que rola
   if (ca && bx.scrollWidth > bx.clientWidth) bx.scrollLeft = ca.offsetLeft + ca.offsetWidth <= bx.clientWidth ? 0 : ca.offsetLeft - (bx.clientWidth - ca.offsetWidth) / 2;   // se já cabe, Clientes continua à vista
   if (typeof appPintar === "function") appPintar();   // botão "Baixar app" e o balãozinho de clientes para responder
+  if (typeof abPintar === "function") abPintar();     // aviso de busca que não rodou
 }
 window.addEventListener("hashchange", () => { pintarNav(); render(); window.scrollTo(0, 0); });
 // Plano (assets/plano.js): o Prospect inteiro pede o recurso "prospect"; o WhatsApp e SDR pede o dele. Meu plano nunca tranca.
@@ -566,7 +568,7 @@ function render() {
   else ({ inicio: vInicio, cadastro: cadastroTela, links: mlTela, crm: vCrm, enviar: vEnviar, tarefas: vTarefas, campanhas: vCampanhas, plano: vPlano, whatsapp: sdrTela, canais: canaisTela, conversas: cvTela, ajuda: vAjuda, master: vMaster, rodizio: vRodizio })[r](el);
   if (r !== "master") planoFaixa(S.empresaId, el);   // o Master não é de uma empresa: sem faixa de plano nem equipe
   if (r !== "master" && !modTrancado(r) && typeof vendasEquipe === "function") vendasEquipe(el);   // onças da equipe nesta aba (23/11/2026)
-  document.title = `${typeof cvTitulo === "function" ? cvTitulo() : ""}${MODS.find(m => m[0] === r)[1]} · NEXO Prospect`;
+  document.title = `${typeof cvTitulo === "function" ? cvTitulo() : ""}${typeof abTitulo === "function" ? abTitulo() : ""}${MODS.find(m => m[0] === r)[1]} · NEXO Prospect`;
 }
 
 /* ============================================================ Meu plano (assets/meuplano.js) */
@@ -601,6 +603,7 @@ async function carregarTudo() {
   try { S.oper = await rpc("nexo_prospect_operacao", { p_agente: S.agente }); } catch { S.oper = null; }
   await cadCarregar();   // Meu cadastro (assets/cadastro.js)
   await mlCarregar();    // Meus links (assets/meus-links.js)
+  await abCarregar();    // aviso de busca que não rodou (assets/aviso-busca.js)
   try { S.rodadas = await rpc("nexo_rodada_status", { p_agente: S.agente }); } catch { S.rodadas = null; }   // migração 20261119210000
   try { S.tarefas = await rpc("nexo_prospect_tarefas", { p_agente: S.agente, p_filtro: "todas" }) || []; S.faltaCrm = false; }
   catch (e) { S.tarefas = []; S.faltaCrm = true; }
@@ -909,16 +912,17 @@ function quadroRodadas() {
   const hora = d => new Date(d).toLocaleString("pt-BR", { timeZone: FUSO, hour: "2-digit", minute: "2-digit" });
   const dia = d => { const x = new Date(d).toLocaleDateString("pt-BR", { timeZone: FUSO }), hoje = new Date().toLocaleDateString("pt-BR", { timeZone: FUSO });
     return x === hoje ? "hoje" : new Date(d).toLocaleDateString("pt-BR", { timeZone: FUSO, weekday: "short", day: "2-digit" }); };
+  const semAsMinhas = x => typeof abMinhaFalhou === "function" && abMinhaFalhou() && new Date(x.horario).getTime() === new Date(AB.dados.horario).getTime();
   const linha = x => {
-    const [rot, cls] = { gravada: ["Chegou", "ok"], aguardando: ["Pesquisando", "info"], atrasada: ["Não chegou", "bad"] }[x.estado] || [x.estado, ""];
-    const det = x.estado === "gravada"
+    const [rot, cls] = semAsMinhas(x) ? ["Suas buscas não rodaram", "bad"] : { gravada: ["Chegou", "ok"], aguardando: ["Pesquisando", "info"], atrasada: ["Não chegou", "bad"] }[x.estado] || [x.estado, ""];
+    const det = semAsMinhas(x) ? `Nenhuma das suas buscas deste horário rodou.${r.master ? " Use a Busca de emergência." : ""}` : x.estado === "gravada"
       ? `Gravada às ${hora(x.gravado_em)} · ${pl(x.empresas_novas, "empresa nova", "empresas novas")} para você${r.master && x.leads_novos != null ? ` · ${pl(x.leads_novos, "lead", "leads")} do Várzea` : ""}`
       : x.estado === "aguardando" ? "A equipe está pesquisando. A entrega chega em até 40 minutos."
       : `Passou do horário e a entrega não foi gravada.${r.master ? " Use os botões abaixo." : " A NEXO já foi avisada."}`;
     return `<div class="rd-l ${cls}"><b class="tnum">${hora(x.horario)}</b><span class="muted peq">${dia(x.horario)}</span>
       <span class="badge ${cls}"><span class="dot"></span>${rot}</span><span class="peq t2" style="flex:1 1 220px;min-width:0">${det}</span></div>`;
   };
-  const atrasada = (r.rodadas || []).some(x => x.estado === "atrasada");
+  const atrasada = (r.rodadas || []).some(x => x.estado === "atrasada" || semAsMinhas(x));
   return `<section class="card stack"><div class="card-h" style="margin:0"><h2>Rodadas da equipe</h2><span class="muted peq">06:10 · 12:10 · 18:10</span></div>
     <div class="rd-lista">${(r.rodadas || []).map(linha).join("") || `<div class="muted peq">Nenhuma rodada ainda.</div>`}</div>
     ${r.master ? `<div class="rd-master${atrasada ? " alerta" : ""}"><div class="peq"><b>Master:</b> se uma rodada não chegou, grave o que a equipe já entregou. Se não houve entrega, peça uma rodada extra.</div>
@@ -953,7 +957,7 @@ function quadroAutomacao() {
   const atrasadas = ((S.rodadas && S.rodadas.rodadas) || []).filter(x => x.estado === "atrasada").length;
   const k = (n, v, sub) => `<div class="auto-k"><span>${n}</span><b class="num">${v}</b>${sub ? `<small>${sub}</small>` : ""}</div>`;
   return `<section class="card stack"><div class="card-h" style="margin:0"><h2>Automação</h2>
-      <span class="badge ${atrasadas ? "bad" : o.erros && o.erros.length ? "warn" : "ok"}"><span class="dot"></span>${atrasadas ? pl(atrasadas, "rodada não chegou", "rodadas não chegaram") : o.erros && o.erros.length ? pl(o.erros.length, "aviso", "avisos") + " em 48 h" : "Rodando sem erro"}</span></div>
+      <span class="badge ${atrasadas || (typeof abMinhaFalhou === "function" && abMinhaFalhou()) ? "bad" : o.erros && o.erros.length ? "warn" : "ok"}"><span class="dot"></span>${typeof abMinhaFalhou === "function" && abMinhaFalhou() ? "Uma busca não rodou" : atrasadas ? pl(atrasadas, "rodada não chegou", "rodadas não chegaram") : o.erros && o.erros.length ? pl(o.erros.length, "aviso", "avisos") + " em 48 h" : "Rodando sem erro"}</span></div>
     <div class="auto-grid">
       ${k("Pesquisas hoje", h.rodadas || 0, `${h.buscas || 0} buscas`)}
       ${k("Encontradas hoje", h.encontradas || 0, `${h.novas || 0} novas`)}

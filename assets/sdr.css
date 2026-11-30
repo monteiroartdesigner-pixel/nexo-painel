@@ -98,6 +98,21 @@
 .cad-chamada .grow{min-width:min(100%,240px)} .cad-chamada h2{margin:0;font-size:16px} .cad-chamada p{margin:0}
 .cad-chamada.falta{border-color:var(--primary)}
 
+/* Aviso de busca que não rodou (30/11/2026) */
+#abFaixa{position:sticky;top:0;z-index:55}
+.ab-aviso{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:11px 18px;background:#ffd36b;color:#221800;border-bottom:1px solid rgba(0,0,0,.25);font-size:14px;line-height:1.45}
+.ab-aviso.grave{background:#b3261e;color:#fff}
+.ab-aviso>svg{width:20px;height:20px;flex:none}
+.ab-txt{flex:1 1 260px;min-width:0;display:grid;gap:1px} .ab-txt b{font-size:15px}
+.ab-acoes{display:flex;flex-wrap:wrap;gap:8px;align-items:center} .ab-obs{font-weight:600}
+/* com o #: os temas (visual.css, carregado depois) não repintam o texto dos botões sobre o vermelho */
+#abFaixa .ab-aviso .btn.ghost,#abFaixa .ab-aviso .btn.ghost:hover{background:transparent;color:inherit;border:1px solid currentColor;box-shadow:none}
+#abFaixa .ab-aviso .btn.emergencia,#abFaixa .ab-aviso .btn.emergencia:hover{background:#fff;color:#8f1c16;border:1px solid #fff;box-shadow:none}
+#abFaixa .ab-aviso:not(.grave) .btn.emergencia,#abFaixa .ab-aviso:not(.grave) .btn.emergencia:hover{background:#221800;color:#fff;border-color:#221800}
+@media (max-width:900px){#abFaixa{position:static}.ab-aviso{padding:10px 16px;font-size:13.5px}}
+.ab-aviso .btn:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.nav a .cnt.ab-cnt,.bottom a .cnt.ab-cnt{background:#b3261e;color:#fff}
+
 /* Meus links (30/11/2026) */
 .ml{display:grid;gap:14px}
 .ml-lista{list-style:none;margin:0;padding:0;display:grid;gap:10px}
