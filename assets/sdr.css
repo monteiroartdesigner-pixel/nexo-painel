@@ -17,37 +17,77 @@
 .cv-aba{background:var(--surface);border:1px solid var(--border);border-radius:999px;padding:6px 12px;font-size:13px;color:var(--text-2);cursor:pointer}
 .cv-aba b{font-variant-numeric:tabular-nums;margin-left:4px;color:var(--muted)}
 .cv-aba.on{background:var(--primary-soft);border-color:var(--primary);color:var(--text)}
-.cv-grade{display:grid;grid-template-columns:minmax(260px,340px) minmax(0,1fr);gap:14px;align-items:start}
-.cv-lista{display:grid;gap:8px;max-height:70vh;overflow:auto}
-.cv-item{text-align:left;background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:11px 12px;display:grid;gap:6px;cursor:pointer;color:inherit}
-.cv-item:hover{border-color:var(--border-strong)} .cv-item.on{border-color:var(--primary);background:var(--surface-2)}
+.cv-grade{display:grid;grid-template-columns:minmax(280px,360px) minmax(0,1fr);height:clamp(480px,74vh,820px);border:1px solid var(--wa-linha);border-radius:var(--r);overflow:hidden;background:var(--wa-lista);color:var(--wa-txt)}
+/* Layout estilo WhatsApp (30/11/2026): cores próprias, no escuro e nos temas claros */
+.cv{--wa-fundo:#0b141a;--wa-lista:#111b21;--wa-barra:#202c33;--wa-in:#202c33;--wa-out:#005c4b;--wa-txt:#e9edef;--wa-meta:#a9b7c0;--wa-linha:#2a3942;--wa-sel:#2a3942;--wa-verde:#00a884;--wa-verde-txt:#04211a;--wa-risco:rgba(255,255,255,.04);--wa-aviso:#182229;--wa-aviso-txt:#ffd88a;--wa-av:#6a7175;--wa-av-txt:#fff;--wa-falhou:#ffb4b4}
+:root[data-tema="claro"] .cv,:root[data-tema="cafe"] .cv{--wa-fundo:#efeae2;--wa-lista:#fff;--wa-barra:#f0f2f5;--wa-in:#fff;--wa-out:#d9fdd3;--wa-txt:#111b21;--wa-meta:#4d5d66;--wa-linha:#d9dee1;--wa-sel:#f0f2f5;--wa-verde:#008069;--wa-verde-txt:#fff;--wa-risco:rgba(0,0,0,.05);--wa-aviso:#ffeecd;--wa-aviso-txt:#4a3b12;--wa-av:#54656f;--wa-av-txt:#fff;--wa-falhou:#a40e0e}
+.cv .cv-grade .muted{color:var(--wa-meta)}
+.cv .cv-grade .btn{background:var(--wa-lista);border:1px solid var(--wa-linha);box-shadow:none;color:var(--wa-txt)}
+.cv .cv-grade .cv-acoes .btn.pri,.cv .cv-grade .cv-acoes .btn.pri:hover{background:var(--wa-verde);border-color:var(--wa-verde);color:var(--wa-verde-txt)}
+.cv .cv-grade .btn.ghost{background:transparent;border-color:transparent}
+.cv-lista{display:flex;flex-direction:column;gap:7px;overflow:auto;padding:8px;border-right:1px solid var(--wa-linha);min-height:0}
+.cv-item{text-align:left;background:var(--wa-lista);border:1px solid var(--wa-linha);border-radius:10px;padding:9px 10px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:11px;align-items:start;cursor:pointer;color:inherit;font:inherit;flex:none}
+.cv-item.on{background:var(--wa-sel)}
+.cv-av{width:46px;height:46px;border-radius:50%;background:var(--wa-av);color:var(--wa-av-txt);display:grid;place-items:center;font-weight:600;font-size:15px;overflow:hidden;flex:none}
+.cv-corpo{display:grid;gap:3px;min-width:0}
+.cv-topo{display:flex;justify-content:space-between;gap:8px;align-items:baseline;min-width:0}
+.cv-topo b{font-family:var(--f);font-weight:600;font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cv-hora,.cv-num{font-size:12px;color:var(--wa-meta);white-space:nowrap;font-variant-numeric:tabular-nums}
+.cv-linha{display:flex;gap:8px;align-items:center;min-width:0}
+.cv-prev{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;color:var(--wa-meta)}
+.cv-ponto{width:11px;height:11px;border-radius:50%;background:var(--wa-verde);flex:none}
+.cv-badges{display:flex;gap:6px;flex-wrap:wrap}
 /* Temperatura pelo contorno (28/11/2026): frio azul, morno laranja, quente vermelho. Cores fixas, não mudam com a cor do painel do cliente.
    O contorno é sempre o da temperatura; "aguardando você" soma um brilho da mesma cor e a conversa aberta ganha fundo e um anel por fora. */
 .cv-item.temp-frio{--temp:#3B82F6} .cv-item.temp-morno{--temp:#EA580C} .cv-item.temp-quente{--temp:#EF4444}
 .cv-item[class*="temp-"],.cv-item[class*="temp-"]:hover{border:2px solid var(--temp)}
-.cv-item[class*="temp-"]:hover{background:var(--surface-2)}
+.cv-item[class*="temp-"]:hover{background:var(--wa-sel)}
 .cv-item.urgente{box-shadow:0 0 0 3px color-mix(in srgb,var(--temp) 28%,transparent)}
-.cv-item.on[class*="temp-"]{background:var(--surface-3);box-shadow:0 0 0 3px color-mix(in srgb,var(--temp) 55%,transparent)}
-.cv-item:focus-visible{outline:2px solid var(--text);outline-offset:-5px}
-.cv-lista{padding:3px;margin:-3px}   /* a rolagem da lista não corta o anel e o brilho nas laterais */
-.cv-topo{display:flex;justify-content:space-between;gap:8px} .cv-badges{display:flex;gap:6px;flex-wrap:wrap}
-.cv-prev{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.cv-det{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:16px;display:grid;gap:12px;min-width:0}
-.cv-cab{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap} .cv-cab h2{margin:0;font-size:17px}
-.cv-resumo{background:var(--warn-soft);border:1px solid color-mix(in srgb,var(--warn) 30%,transparent);border-radius:var(--r);padding:10px 12px;display:grid;gap:4px} .cv-resumo p{margin:0}
+.cv-item.on[class*="temp-"]{background:var(--wa-sel);box-shadow:0 0 0 3px color-mix(in srgb,var(--temp) 55%,transparent)}
+.cv-item:focus-visible{outline:2px solid var(--wa-txt);outline-offset:-5px}
+.cv-det{display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--wa-fundo)}
+.cv-cab{display:flex;gap:11px;align-items:center;flex-wrap:wrap;padding:9px 14px;background:var(--wa-barra);border-bottom:1px solid var(--wa-linha)}
+.cv-cab .cv-av{width:42px;height:42px}
+.cv-quem{flex:1 1 140px;min-width:0} .cv .cv-cab .cv-quem h2{margin:0;font-family:var(--f);font-size:16px;font-weight:600;letter-spacing:0;overflow-wrap:anywhere;text-wrap:pretty}
+.cv-sub{font-size:12.5px;color:var(--wa-meta);overflow-wrap:anywhere}
+.cv-volta{display:none;background:none;border:0;color:var(--wa-txt);width:40px;height:40px;margin:0 -6px 0 -8px;border-radius:50%;cursor:pointer;place-items:center;flex:none}
+.cv-resumo{margin:8px 14px 0;background:var(--wa-aviso);color:var(--wa-aviso-txt);border-radius:8px;padding:9px 12px;display:grid;gap:3px;font-size:13px;max-height:24%;overflow:auto;flex:none} .cv-resumo p{margin:0}
+.cv .cv-grade .cv-resumo .muted{color:inherit;opacity:.85}
+.cv-fio{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:3px;padding:12px clamp(12px,5%,56px);background-color:var(--wa-fundo);
+  background-image:radial-gradient(var(--wa-risco) 1.6px,transparent 1.7px),radial-gradient(var(--wa-risco) 1px,transparent 1.1px);background-size:24px 24px,36px 36px;background-position:0 0,12px 18px}
+.cv-fio:focus-visible{outline:2px solid var(--wa-verde);outline-offset:-2px}
+.cv-dia{align-self:center;background:var(--wa-barra);color:var(--wa-meta);border-radius:8px;padding:4px 12px;font-size:12px;margin:8px 0;flex:none}
+.cv-msg{max-width:min(78%,560px);border-radius:8px;padding:6px 9px 4px;display:flex;flex-direction:column;gap:2px;background:var(--wa-in);box-shadow:0 1px 1px rgba(0,0,0,.18);position:relative;flex:none;margin-top:3px}
+.cv-msg.lead{align-self:flex-start;border-top-left-radius:0} .cv-msg.nos{align-self:flex-end;background:var(--wa-out);border-top-right-radius:0}
+.cv-msg.lead::before,.cv-msg.nos::before{content:"";position:absolute;top:0;width:8px;height:12px}
+.cv-msg.lead::before{right:100%;background:var(--wa-in);clip-path:polygon(0 0,100% 0,100% 100%)}
+.cv-msg.nos::before{left:100%;background:var(--wa-out);clip-path:polygon(0 0,100% 0,0 100%)}
+.cv-msg.sug{background:var(--wa-in);border:1px dashed var(--wa-meta);box-shadow:none;border-radius:8px} .cv-msg.sug::before{display:none}
+.cv-msg .btn{align-self:flex-start;margin-top:4px}
+.cv-rot{font-size:11.5px;color:var(--wa-meta)} .cv-falhou{color:var(--wa-falhou)} .cv-txt{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.45}
+.cv-meta{align-self:flex-end;font-size:11px;color:var(--wa-meta);line-height:1.2;font-variant-numeric:tabular-nums}
+.cv-rodape{background:var(--wa-barra);border-top:1px solid var(--wa-linha);padding:10px 14px;display:grid;gap:6px}
 .cv-acoes{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .cv-remover{margin-left:auto}
-.cv-fio{display:grid;gap:8px;max-height:46vh;overflow:auto}
-.cv-msg{max-width:88%;border-radius:12px;padding:8px 11px;display:grid;gap:4px;background:var(--surface-2)}
-.cv-msg.lead{justify-self:start} .cv-msg.nos{justify-self:end;background:var(--primary-soft)}
-.cv-msg.sug{background:transparent;border:1px dashed var(--border-strong)}
-.cv-rot{font-size:11.5px;color:var(--muted)} .cv-txt{white-space:pre-wrap;overflow-wrap:anywhere}
+.cv-nota{margin:0;font-size:12px;color:var(--wa-meta)}
+.cv-escolha{margin:auto}
+.cv-det>.sk{margin:14px} .cv-det>.alert{margin:14px}
 .cv-vazio{padding:18px;text-align:center}
 .kc.aguardando{border-color:var(--bad);box-shadow:0 0 0 1px color-mix(in srgb,var(--bad) 45%,transparent)}
 .cv-pulso{animation:cvPulso 1.6s ease-in-out infinite}
 @keyframes cvPulso{50%{opacity:.55}}
 @media (prefers-reduced-motion:reduce){.cv-pulso{animation:none}}
-@media (max-width:820px){.cv-grade{grid-template-columns:1fr}.cv-lista{max-height:none}}
+@media (max-width:820px){
+  .cv-grade{grid-template-columns:minmax(0,1fr);height:auto}
+  .cv-lista{border-right:0;overflow:visible}
+  .cv-det{display:none}
+  .cv.com-chat .cv-lista,.cv.com-chat>.page-h,.cv.com-chat>.cv-abas{display:none}
+  .cv.com-chat .cv-det{display:flex;height:calc(100vh - 150px);height:calc(100dvh - 150px);min-height:440px}
+  .cv.com-chat .cv-grade{scroll-margin-top:8px}
+  .cv-volta{display:grid}
+  .cv-msg{max-width:88%}
+  .cv-nota{display:none}
+}
 
 /* Meu cadastro (30/11/2026) */
 .cad{display:grid;gap:14px}
@@ -57,6 +97,17 @@
 .cad-chamada{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
 .cad-chamada .grow{min-width:min(100%,240px)} .cad-chamada h2{margin:0;font-size:16px} .cad-chamada p{margin:0}
 .cad-chamada.falta{border-color:var(--primary)}
+
+/* Meus links (30/11/2026) */
+.ml{display:grid;gap:14px}
+.ml-lista{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.ml-item{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.ml-item .grow{min-width:min(100%,240px);display:grid;gap:4px} .ml-item h2{margin:0;font-size:16px;overflow-wrap:anywhere} .ml-item p{margin:0}
+.ml-url{overflow-wrap:anywhere;color:var(--primary)}
+[data-tema="cafe"] .ml-url{color:var(--text);text-decoration:underline;text-underline-offset:3px}   /* o dourado some no creme */
+.ml-previa{white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto}
+.ml-sel{max-width:420px} .ml-dica{margin:0}
+#modal #cadAntes,#modal #cadDepois{white-space:pre-wrap;overflow-wrap:anywhere}
 
 /* Conectar canais (24/11/2026) */
 .cn{display:grid;gap:14px}

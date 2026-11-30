@@ -46,7 +46,7 @@
 <link rel="stylesheet" href="assets/links.css?v=20261117c">
 <link rel="stylesheet" href="assets/leads.css?v=20261118a">
 <link rel="stylesheet" href="assets/leads-prospect.css?v=20261118a">
-<link rel="stylesheet" href="assets/sdr.css?v=20261130a">
+<link rel="stylesheet" href="assets/sdr.css?v=20261130e">
 <link rel="stylesheet" href="assets/explicador.css?v=20261128a">
 <script src="assets/aparencia.js?v=20261119w"></script>
 <style>
@@ -190,11 +190,23 @@ tbody tr{cursor:pointer;transition:background var(--t)} tbody tr:hover{backgroun
 .brand-txt b{font-family:var(--ft);font-size:15px;letter-spacing:.14em;font-weight:700}
 .brand-txt span{font-size:11px;color:var(--muted);letter-spacing:.06em}
 .app{display:grid;grid-template-columns:var(--side) 1fr;min-height:100vh}
-.side{position:sticky;top:0;height:100vh;border-right:1px solid var(--border);background:var(--surface);padding:18px 12px;display:flex;flex-direction:column;gap:18px}
+.side{position:sticky;top:0;height:100vh;overflow-y:auto;border-right:1px solid var(--border);background:var(--surface);padding:18px 12px;display:flex;flex-direction:column;gap:18px}
+.side>*{flex:none}   /* em tela baixa o menu rola, sem espremer nem cortar o rodapé */
 .nav{display:flex;flex-direction:column;gap:2px}
-.nav a{display:flex;align-items:center;gap:10px;height:38px;padding:0 12px;border-radius:var(--r-sm);color:var(--text-2);font-weight:500;transition:all var(--t)}
+.nav a{display:flex;align-items:center;gap:10px;height:36px;flex:none;padding:0 12px;border-radius:var(--r-sm);color:var(--text-2);font-weight:500;transition:all var(--t)}
 .nav a:hover{background:var(--surface-2);color:var(--text);text-decoration:none}
 .nav a[aria-current="page"]{background:var(--primary-soft);color:#BBD3FF}
+.nav-grupo{margin:12px 12px 3px;font-size:11.5px;font-weight:600;color:var(--muted)}
+.nav-linha{border:0;border-top:1px solid var(--border);margin:10px 4px 6px}
+/* Clientes em destaque: é onde se faz a prospecção */
+.nav a.nav-forte{height:48px;margin:2px 0 4px;font-size:15.5px;font-weight:700;color:var(--text);border:1.5px solid color-mix(in srgb,var(--primary) 80%,transparent);background:color-mix(in srgb,var(--primary) 22%,transparent)}
+.nav a.nav-forte svg{width:21px;height:21px;color:var(--primary)}
+.nav a.nav-forte:hover{border-color:var(--primary);background:color-mix(in srgb,var(--primary) 30%,transparent)}
+.nav a.nav-forte[aria-current="page"]{background:var(--primary);border-color:var(--primary);color:var(--onca-txt,#1a1200)}
+.nav a.nav-forte[aria-current="page"] svg{color:inherit}
+:root[data-tema="cafe"] .nav a.nav-forte{border:2px solid #16224D;box-shadow:2px 2px 0 #16224D;color:#16224D}
+:root[data-tema="cafe"] .nav a.nav-forte svg{color:#16224D}
+:root[data-tema="cafe"] .nav a.nav-forte[aria-current="page"],:root[data-tema="cafe"] .nav a.nav-forte[aria-current="page"] svg{color:var(--onca-txt,#1a1200)}
 .nav a .cnt.neutro,.bottom a .cnt.neutro{background:var(--surface-3);color:var(--text)}
 .nav a .cnt{margin-left:auto;font-size:11.5px;font-weight:700;background:var(--bad);color:#fff;border-radius:999px;padding:0 6px;min-width:18px;text-align:center}
 .side-f{margin-top:auto;display:flex;flex-direction:column;gap:8px;font-size:12.5px;color:var(--muted)}
@@ -288,6 +300,8 @@ tbody tr{cursor:pointer;transition:background var(--t)} tbody tr:hover{backgroun
   /* 8 abas não cabem em 390px sem se atropelar: cada uma tem no mínimo 62px e a barra rola (a meia aba na ponta avisa que tem mais) */
   .bottom a{flex:1 0 max(62px,calc((100% - 12px) / 5.5));display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;color:var(--muted);padding:6px 0;border-radius:8px;position:relative;white-space:nowrap}
   .bottom a[aria-current="page"]{color:#BBD3FF}
+  .bottom a.nav-forte{color:var(--text);font-weight:700}
+  .bottom a.nav-forte svg{width:46px;height:26px;padding:4px 14px;margin:-4px 0;border-radius:999px;background:var(--primary);color:var(--onca-txt,#1a1200)}
   .bottom a .cnt{position:absolute;top:2px;left:55%;font-size:10px;background:var(--bad);color:#fff;border-radius:99px;padding:0 5px}
   .g-2{grid-template-columns:1fr}
   .g-kpi{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -355,9 +369,10 @@ tbody tr{cursor:pointer;transition:background var(--t)} tbody tr:hover{backgroun
 <script src="assets/links.js?v=20261119n"></script>
 <script src="assets/leads.js?v=20261118k"></script>
 <script src="assets/sdr.js?v=20261125e"></script>
-<script src="assets/cadastro.js?v=20261130b"></script>
+<script src="assets/cadastro.js?v=20261130d"></script>
+<script src="assets/meus-links.js?v=20261130d"></script>
 <script src="assets/canais.js?v=20261130a"></script>
-<script src="assets/conversas.js?v=20261128a"></script>
+<script src="assets/conversas.js?v=20261130e"></script>
 <script src="assets/plano.js?v=20261128b"></script>
 <script src="assets/meuplano.js?v=20261128b"></script>
 <script src="assets/conta.js?v=20261129f"></script>
@@ -469,7 +484,7 @@ async function copiarTexto(t) {
 const usuarioIg = v => String(v || "").trim().replace(/^https?:\/\/(www\.)?instagram\.com\//i, "").replace(/^@/, "").split(/[/?#]/)[0];
 const perfilIg = v => `https://www.instagram.com/${encodeURIComponent(usuarioIg(v))}/`;
 // Mensagem sugerida do lead, no idioma da campanha.
-const msgDe = (camps = []) => { const k = camps.find(c => c.mensagem_pt || c.mensagem_en) || {}; return cadMensagem((k.idioma === "en" ? k.mensagem_en || k.mensagem_pt : k.mensagem_pt || k.mensagem_en) || "", k.idioma); };   // com o Meu cadastro (assets/cadastro.js)
+const msgDe = (camps = []) => { const k = camps.find(c => c.mensagem_pt || c.mensagem_en) || {}; return mlAplicar(cadMensagem((k.idioma === "en" ? k.mensagem_en || k.mensagem_pt : k.mensagem_pt || k.mensagem_en) || "", k.idioma), k); };   // com o Meu cadastro e o link escolhido
 // Botões de contato que copiam a mensagem no clique: o link abre e o texto já está pronto para colar (Ctrl+V).
 function ligarCopiaAoAbrir(raiz, msg) {
   $$("[data-copia]", raiz).forEach(a => a.addEventListener("click", async () => {
@@ -511,7 +526,7 @@ function confirmar(titulo, texto, acao, rot = "Confirmar", perigo = false) {
 }
 
 /* ============================================================ navegação */
-const MODS = [["inicio", "Início", "home"], ["cadastro", "Meu cadastro", "user", "Cadastro"], ["crm", "Clientes", "crm"], ["enviar", "Para enviar", "enviar", "Enviar"], ["tarefas", "Tarefas", "task"], ["campanhas", "Buscas", "camp"], ["plano", "Meu plano", "card", "Plano"], ["ajuda", "Ajuda", "help"]];
+const MODS = [["inicio", "Início", "home"], ["cadastro", "Meu cadastro", "user", "Cadastro"], ["links", "Meus links", "link", "Links"], ["crm", "Clientes", "crm"], ["enviar", "Para enviar", "enviar", "Enviar"], ["tarefas", "Tarefas", "task"], ["campanhas", "Buscas", "camp"], ["plano", "Meu plano", "card", "Plano"], ["ajuda", "Ajuda", "help"]];
 // 25/11/2026, Ricardo: o Prospect é um app independente, sem ligação com o Marketing. Os Leads do Instagram (Várzea) ficam só no Marketing.
 const MOD_CONV = ["conversas", "Conversas", "mail", "Conversas"];   // F5 (24/11/2026): conversas do SDR, junto com o WhatsApp e SDR
 const MOD_SDR = ["whatsapp", "WhatsApp e SDR", "wa", "WhatsApp"];
@@ -520,24 +535,35 @@ const MOD_RODIZIO = ["rodizio", "Rodízio", "rodizio"];   // 26/11/2026: rodízi
 const MOD_MASTER = ["master", "Master", "master"];   // 25/11/2026: o Master de clientes mora aqui (assets/master-clientes.js)
 const sdrVisivel = () => S.papel === "plataforma" || !!(PL.sits[S.empresaId]?.recursos || []).includes("prospect_sdr_whatsapp");
 function rotaAtual() { const r = (location.hash.replace(/^#\/?/, "") || "inicio").split("?")[0]; return MODS.some(m => m[0] === r) ? r : MODS[0][0]; }
+// 30/11/2026 (pedido do Ricardo): menu em grupos, com Clientes em destaque (é onde se faz a prospecção). Aqui é só a ordem de mostrar:
+// quais abas cada login tem continua decidido pelo MODS. Na barra do celular, o trabalho do dia vem primeiro.
+const MENU_GRUPOS = [["", ["inicio"]], ["Minha conta", ["cadastro", "plano", "links"]], ["Prospecção", ["crm", "campanhas", "enviar", "conversas", "tarefas"]],
+  ["WhatsApp", ["whatsapp", "canais"]], ["Administração", ["rodizio", "master"]], ["", ["ajuda"]]];
+const MENU_CELULAR = ["inicio", "crm", "campanhas", "enviar", "conversas", "tarefas", "cadastro", "plano", "links", "whatsapp", "canais", "rodizio", "master", "ajuda"];
+function menuEmGrupos() {
+  const sobra = MODS.filter(m => !MENU_GRUPOS.some(g => g[1].includes(m[0])));   // aba fora dos grupos (tela da vendedora) fica no começo
+  return MENU_GRUPOS.map(([t, ks], i) => [t, ks.map(k => MODS.find(m => m[0] === k)).filter(Boolean).concat(i ? [] : sobra)]).filter(g => g[1].length);
+}
 function pintarNav() {
   const r = rotaAtual(), pend = S.tarefas.filter(t => !t.feita && t.vence_em <= hoje()).length;
-  const item = ([k, n, i]) => `<a href="#/${k}" ${r === k ? 'aria-current="page"' : ""} class="${modTrancado(k) ? "trancado" : ""}${k === "master" ? " nav-master" : ""}">${ic(i)}<span>${n}</span>${k === "tarefas" && pend ? `<b class="cnt">${pend}</b>` : ""}${k === "enviar" && !modTrancado(k) && typeof filaLista === "function" && filaLista().length ? `<b class="cnt neutro" title="Mensagens prontas para enviar">${filaLista().length}</b>` : ""}${k === "conversas" && typeof cvAguardando === "function" && cvAguardando() ? `<b class="cnt" title="Leads quentes aguardando você">${cvAguardando()}</b>` : ""}</a>`;
-  $("#nav").innerHTML = MODS.map(item).join(""); $("#bottom").innerHTML = MODS.map(m => item([m[0], m[3] || m[1], m[2]])).join("");
+  const item = ([k, n, i]) => `<a href="#/${k}" ${r === k ? 'aria-current="page"' : ""} class="${modTrancado(k) ? "trancado" : ""}${k === "master" ? " nav-master" : ""}${k === "crm" ? " nav-forte" : ""}">${ic(i)}<span>${n}</span>${k === "tarefas" && pend ? `<b class="cnt">${pend}</b>` : ""}${k === "enviar" && !modTrancado(k) && typeof filaLista === "function" && filaLista().length ? `<b class="cnt neutro" title="Mensagens prontas para enviar">${filaLista().length}</b>` : ""}${k === "conversas" && typeof cvAguardando === "function" && cvAguardando() ? `<b class="cnt" title="Leads quentes aguardando você">${cvAguardando()}</b>` : ""}</a>`;
+  $("#nav").innerHTML = menuEmGrupos().map(([t, ms], i) => `${t ? `<p class="nav-grupo">${t}</p>` : i ? `<hr class="nav-linha">` : ""}${ms.map(item).join("")}`).join("");
+  const posicao = m => { const i = MENU_CELULAR.indexOf(m[0]); return i < 0 ? 0 : i; };
+  $("#bottom").innerHTML = [...MODS].sort((a, b) => posicao(a) - posicao(b)).map(m => item([m[0], m[3] || m[1], m[2]])).join("");
   const bx = $("#bottom"), ca = $("a[aria-current]", bx);   // a aba aberta fica à vista na barra que rola
-  if (ca && bx.scrollWidth > bx.clientWidth) bx.scrollLeft = ca.offsetLeft - (bx.clientWidth - ca.offsetWidth) / 2;
+  if (ca && bx.scrollWidth > bx.clientWidth) bx.scrollLeft = ca.offsetLeft + ca.offsetWidth <= bx.clientWidth ? 0 : ca.offsetLeft - (bx.clientWidth - ca.offsetWidth) / 2;   // se já cabe, Clientes continua à vista
   if (typeof appPintar === "function") appPintar();   // botão "Baixar app" e o balãozinho de clientes para responder
 }
 window.addEventListener("hashchange", () => { pintarNav(); render(); window.scrollTo(0, 0); });
 // Plano (assets/plano.js): o Prospect inteiro pede o recurso "prospect"; o WhatsApp e SDR pede o dele. Meu plano nunca tranca.
-const PRO_RECURSO = { rodizio: "prospect", inicio: "prospect", cadastro: "prospect", crm: "prospect", enviar: "prospect", tarefas: "prospect", campanhas: "prospect", whatsapp: "prospect_sdr_whatsapp", conversas: "prospect_sdr_whatsapp", canais: "prospect_sdr_whatsapp" };
+const PRO_RECURSO = { rodizio: "prospect", inicio: "prospect", cadastro: "prospect", links: "prospect", crm: "prospect", enviar: "prospect", tarefas: "prospect", campanhas: "prospect", whatsapp: "prospect_sdr_whatsapp", conversas: "prospect_sdr_whatsapp", canais: "prospect_sdr_whatsapp" };
 const empresaDoModulo = () => S.empresaId;
 const modTrancado = k => !!PRO_RECURSO[k] && !planoTem(PRO_RECURSO[k], empresaDoModulo(k));
 function render() {
   const r = rotaAtual(), el = $("#main");
   if (S.vendedora) return vendedoraRender(el);   // a vendedora só tem Meus contatos e Ajuda (assets/vendedora.js)
   if (modTrancado(r)) el.innerHTML = planoBloqueio(PRO_RECURSO[r], empresaDoModulo(r));
-  else ({ inicio: vInicio, cadastro: cadastroTela, crm: vCrm, enviar: vEnviar, tarefas: vTarefas, campanhas: vCampanhas, plano: vPlano, whatsapp: sdrTela, canais: canaisTela, conversas: cvTela, ajuda: vAjuda, master: vMaster, rodizio: vRodizio })[r](el);
+  else ({ inicio: vInicio, cadastro: cadastroTela, links: mlTela, crm: vCrm, enviar: vEnviar, tarefas: vTarefas, campanhas: vCampanhas, plano: vPlano, whatsapp: sdrTela, canais: canaisTela, conversas: cvTela, ajuda: vAjuda, master: vMaster, rodizio: vRodizio })[r](el);
   if (r !== "master") planoFaixa(S.empresaId, el);   // o Master não é de uma empresa: sem faixa de plano nem equipe
   if (r !== "master" && !modTrancado(r) && typeof vendasEquipe === "function") vendasEquipe(el);   // onças da equipe nesta aba (23/11/2026)
   document.title = `${typeof cvTitulo === "function" ? cvTitulo() : ""}${MODS.find(m => m[0] === r)[1]} · NEXO Prospect`;
@@ -574,6 +600,7 @@ async function carregarTudo() {
   S.campanhas = camp || []; S.empresas = emp || []; S.indic = ind;
   try { S.oper = await rpc("nexo_prospect_operacao", { p_agente: S.agente }); } catch { S.oper = null; }
   await cadCarregar();   // Meu cadastro (assets/cadastro.js)
+  await mlCarregar();    // Meus links (assets/meus-links.js)
   try { S.rodadas = await rpc("nexo_rodada_status", { p_agente: S.agente }); } catch { S.rodadas = null; }   // migração 20261119210000
   try { S.tarefas = await rpc("nexo_prospect_tarefas", { p_agente: S.agente, p_filtro: "todas" }) || []; S.faltaCrm = false; }
   catch (e) { S.tarefas = []; S.faltaCrm = true; }
@@ -960,12 +987,14 @@ function abaOportunidade(a, e, camps) {
     ${i === 0 ? blocoAnalise(e) : ""}
     ${(k.evidencias || []).length ? `<div><div class="peq muted">Evidências</div><ul style="margin:4px 0 0;padding-left:18px">${k.evidencias.map(v => `<li><a href="${hrefSeguro(v.onde)}" target="_blank" rel="noopener">${esc(v.o_que)}</a></li>`).join("")}</ul></div>` : ""}
     ${["pt", "en"].filter(l => k["mensagem_" + l]).map(l => `<div><div class="row between"><span class="peq muted">Mensagem em ${l === "pt" ? "português" : "inglês"}</span><button class="btn sm ghost" data-copiar="${i}:${l}">${ic("copy")}Copiar</button></div><div class="msg">${esc(textoPronto(k, l))}</div></div>`).join("")}
+    ${mlSeletor(k, i)}
     ${k.oportunidade ? `<div class="row"><button class="btn sm" data-prop="${i}">${ic("copy")}Copiar proposta</button></div>` : ""}
   </div>`).join("") + (urlSegura(e.fonte_url) ? `<div class="peq muted" style="margin-top:10px">Fonte: <a href="${hrefSeguro(e.fonte_url)}" target="_blank" rel="noopener">${esc(e.fonte_url.replace(/^https?:\/\//, "").slice(0, 60))}</a></div>` : "");
   $$("[data-copiar]", a).forEach(b => b.onclick = () => { const [i, l] = b.dataset.copiar.split(":"); copiar(textoPronto(camps[i], l), "Mensagem"); });
   $$("[data-prop]", a).forEach(b => b.onclick = () => copiar(propostaTexto(e, camps[b.dataset.prop]), "Proposta"));
+  mlLigarSeletores(a, e.id, camps);
 }
-const textoPronto = (k, l) => l === "pt" ? cadMensagem(k.mensagem_pt, k.idioma) : k["mensagem_" + l];
+const textoPronto = (k, l) => l === "pt" ? mlAplicar(cadMensagem(k.mensagem_pt, k.idioma), k) : mlAplicar(k["mensagem_" + l], { ...k, idioma: l });
 function abaTarefas(a, f, pode) {
   const ts = f.tarefas || [];
   a.innerHTML = `${pode && !f._semCrm ? `<form class="row" id="novaT" style="align-items:flex-end"><label class="field grow"><span>Nova tarefa</span><input class="input" id="tTit" placeholder="Ex.: follow-up pelo WhatsApp" required></label>

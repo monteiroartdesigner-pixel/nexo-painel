@@ -15,7 +15,22 @@ const cvSomLigado = () => { try { return localStorage.getItem("prospect.cvSom") 
 const cvPode = () => ["plataforma", "dono", "admin", "editor"].includes(S.papel);
 
 const cvFone = t => { const d = String(t || "").replace(/\D/g, ""); return d.length === 13 ? `+${d.slice(0, 2)} ${d.slice(2, 4)} ${d.slice(4, 9)}-${d.slice(9)}` : d.length === 12 ? `+${d.slice(0, 2)} ${d.slice(2, 4)} ${d.slice(4, 8)}-${d.slice(8)}` : d ? "+" + d : ""; };
-const cvNome = c => c.lead_nome || cvFone(c.telefone) || "Contato";
+// Nome: o do cliente na lista; sem ele, o nome do perfil que o WhatsApp manda; sem os dois, o número.
+const cvNome = c => c.lead_nome || c.nome_contato || cvFone(c.telefone) || "Contato";
+// A conexão oficial do WhatsApp não manda a foto do contato: o círculo leva as iniciais ou, sem nome, o boneco.
+function cvAvatar(c) {
+  const letras = String(c.lead_nome || c.nome_contato || "").split(/\s+/).map(p => (p.match(/[\p{L}\p{N}]/u) || [""])[0]).filter(Boolean);
+  const ini = letras.length ? (letras[0] + (letras.length > 1 ? letras[letras.length - 1] : "")).toUpperCase() : "";
+  return `<span class="cv-av" aria-hidden="true">${ini ? esc(ini) : '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><circle cx="12" cy="8.5" r="4"/><path d="M4 20.5c0-4 3.6-6.2 8-6.2s8 2.2 8 6.2z"/></svg>'}</span>`;
+}
+const cvData = (iso, o) => new Date(iso).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", ...o });
+const cvHora = iso => iso ? new Date(iso).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }) : "";
+function cvDia(iso) {
+  if (!iso) return "";
+  const dia = cvData(iso), hoje = cvData(Date.now()), ontem = cvData(Date.now() - 864e5);
+  return dia === hoje ? "Hoje" : dia === ontem ? "Ontem" : dia;
+}
+const cvQuandoNaLista = iso => !iso ? "" : cvDia(iso) === "Hoje" ? cvHora(iso) : cvDia(iso) === "Ontem" ? "Ontem" : cvData(iso, { day: "2-digit", month: "2-digit" });
 function cvQuando(iso) {
   if (!iso) return "";
   const d = new Date(iso), agora = new Date(), min = Math.round((agora - d) / 60000);
@@ -89,29 +104,46 @@ function cvDesenhar(el) {
   const temRemovida = CV.lista.some(c => c.removida_em);
   if (CV.filtro === "removidas" && !temRemovida) CV.filtro = "todas";
   const aba = CV_ABAS.find(a => a[0] === CV.filtro) || CV_ABAS[1], itens = CV.lista.filter(c => cvDaAba(aba, c));
-  el.innerHTML = `<div class="cv">
+  // a atualização de 30 em 30 segundos redesenha tudo: guarda onde a pessoa estava lendo
+  const fio = el.querySelector(".cv-fio"), lista = el.querySelector(".cv-lista");
+  CV.rolagem = fio ? { id: CV.msgsDe, topo: fio.scrollTop, noFim: fio.scrollTop + fio.clientHeight >= fio.scrollHeight - 24 } : null;
+  const topoLista = lista ? lista.scrollTop : 0;
+  el.innerHTML = `<div class="cv${CV.aberta ? " com-chat" : ""}">
     <div class="page-h"><div><h1>Conversas</h1><p>O que a IA está atendendo no WhatsApp e quem está esperando por você.</p></div>
       <label class="cv-som"><input type="checkbox" id="cvSom" ${cvSomLigado() ? "checked" : ""}> Som quando um lead esquentar</label></div>
     <div class="cv-abas" role="tablist">${CV_ABAS.filter(a => a[0] !== "removidas" || temRemovida).map(a => `<button type="button" role="tab" class="cv-aba${a[0] === CV.filtro ? " on" : ""}" data-cv-aba="${a[0]}">${a[1]} <b>${CV.lista.filter(c => cvDaAba(a, c)).length}</b></button>`).join("")}</div>
     <div class="cv-grade">
-      <div class="cv-lista">${itens.length ? itens.map(c => { const [en, ecl] = cvEstado(c), [tn, tcl] = cvTemp(c.temperatura);
-        return `<button type="button" class="cv-item temp-${tn.toLowerCase()}${CV.aberta === c.id ? " on" : ""}${c.nao_lida_humano && c.estado_ia === "atendimento_humano" ? " urgente" : ""}" data-cv-abrir="${esc(c.id)}">
-          <div class="cv-topo"><b>${esc(cvNome(c))}</b><span class="muted peq">${esc(cvQuando(c.ultima_msg_em))}</span></div>
-          <div class="cv-badges"><span class="badge ${ecl}">${en}</span><span class="badge ${tcl}">${tn}</span></div>
-          <div class="cv-prev muted peq">${esc(c.ultima_msg || "")}</div></button>`; }).join("")
+      <div class="cv-lista">${itens.length ? itens.map(c => { const [en, ecl] = cvEstado(c), [tn, tcl] = cvTemp(c.temperatura), urgente = c.nao_lida_humano && c.estado_ia === "atendimento_humano", nome = cvNome(c), fone = cvFone(c.telefone);
+        return `<button type="button" class="cv-item temp-${tn.toLowerCase()}${CV.aberta === c.id ? " on" : ""}${urgente ? " urgente" : ""}" data-cv-abrir="${esc(c.id)}">
+          ${cvAvatar(c)}<span class="cv-corpo">
+          <span class="cv-topo"><b>${esc(nome)}</b><span class="cv-hora">${esc(cvQuandoNaLista(c.ultima_msg_em))}</span></span>
+          ${fone && fone !== nome ? `<span class="cv-num">${esc(fone)}</span>` : ""}
+          <span class="cv-linha"><span class="cv-prev">${esc(c.ultima_msg || "")}</span>${urgente ? `<span class="cv-ponto" aria-hidden="true"></span>` : ""}</span>
+          <span class="cv-badges"><span class="badge ${ecl}">${en}</span><span class="badge ${tcl}">${tn}</span></span></span></button>`; }).join("")
         : `<div class="cv-vazio muted">${CV.lista.length ? "Nenhuma conversa nesta aba." : "Ainda não chegou nenhuma conversa. Quando o SDR estiver ligado e o webhook recebendo, elas aparecem aqui."}</div>`}</div>
-      <div class="cv-det" id="cvDet">${CV.aberta ? "" : `<div class="cv-vazio muted">Escolha uma conversa para ver o resumo e a transcrição.</div>`}</div>
+      <div class="cv-det" id="cvDet">${CV.aberta ? "" : `<div class="cv-vazio cv-escolha muted">Escolha uma conversa para ver o resumo e a transcrição.</div>`}</div>
     </div></div>`;
+  el.querySelector(".cv-lista").scrollTop = topoLista;
   el.querySelectorAll("[data-cv-aba]").forEach(b => b.onclick = () => { CV.filtro = b.dataset.cvAba; cvDesenhar(el); });
   el.querySelectorAll("[data-cv-abrir]").forEach(b => b.onclick = () => cvAbrir(b.dataset.cvAbrir));
   el.querySelector("#cvSom").onchange = e => { try { localStorage.setItem("prospect.cvSom", e.target.checked ? "1" : "0"); } catch {} };
   if (CV.aberta) cvDetalhe(CV.aberta, false);
 }
 
+// No celular é como no WhatsApp: a lista ocupa a tela; ao abrir, só a conversa, com a seta de voltar.
+function cvVoltarParaLista() {
+  const id = CV.aberta;
+  CV.aberta = null; cvDesenhar(CV.tela);
+  [...CV.tela.querySelectorAll("[data-cv-abrir]")].find(b => b.dataset.cvAbrir === id)?.focus();
+}
+
 async function cvAbrir(id) {
   CV.aberta = id;
   CV.tela.querySelectorAll(".cv-item").forEach(b => b.classList.toggle("on", b.dataset.cvAbrir === id));
+  CV.tela.querySelector(".cv")?.classList.add("com-chat");
+  CV.rolagem = null;   // abrir uma conversa mostra sempre a mensagem mais nova
   await cvDetalhe(id, true);
+  if (matchMedia("(max-width:820px)").matches) CV.tela.querySelector(".cv-grade")?.scrollIntoView({ block: "start" });
 }
 
 async function cvDetalhe(id, buscar) {
@@ -126,21 +158,29 @@ async function cvDetalhe(id, buscar) {
   const resumo = c.resumo_transbordo || c.dor_interesse || c.motivo_transbordo
     ? `<div class="cv-resumo"><b>Resumo da IA</b>${c.resumo_transbordo ? `<p>${esc(c.resumo_transbordo)}</p>` : ""}${c.dor_interesse ? `<p><span class="muted">Interesse:</span> ${esc(c.dor_interesse)}</p>` : ""}${c.motivo_transbordo ? `<p><span class="muted">Por que esquentou:</span> ${esc(c.motivo_transbordo)}</p>` : ""}</div>` : "";
   const balao = m => {
-    const lead = m.autor === "lead", sug = m.status === "sugerida", rot = lead ? "Contato" : m.autor === "ia" ? "IA" : m.autor === "humano" ? "Você" : "Sistema";
-    return `<div class="cv-msg ${lead ? "lead" : "nos"}${sug ? " sug" : ""}"><div class="cv-rot">${rot}${sug ? " · <b>Sugestão da IA, não enviada</b>" : ""}${m.status === "falhou" ? " · <b class=\"bad\">o envio falhou</b>" : ""} <span class="muted">${esc(cvQuando(m.criado_em))}</span></div>
-      <div class="cv-txt">${esc(m.texto)}</div>${sug ? `<button type="button" class="btn sm" data-cv-copiar="${m.id}">${ic("copy")}Copiar sugestão</button>` : ""}</div>`;
+    const lead = m.autor === "lead", sug = m.status === "sugerida", rot = m.autor === "ia" ? "IA" : m.autor === "humano" ? "Você" : "Sistema";
+    return `<div class="cv-msg ${lead ? "lead" : "nos"}${sug ? " sug" : ""}">${lead ? "" : `<div class="cv-rot">${rot}${sug ? " · <b>Sugestão da IA, não enviada</b>" : ""}${m.status === "falhou" ? " · <b class=\"cv-falhou\">o envio falhou</b>" : ""}</div>`}
+      <div class="cv-txt">${esc(m.texto)}</div>${sug ? `<button type="button" class="btn sm" data-cv-copiar="${m.id}">${ic("copy")}Copiar sugestão</button>` : ""}<span class="cv-meta">${esc(cvHora(m.criado_em))}</span></div>`;
   };
-  box.innerHTML = `<div class="cv-cab"><div><h2>${esc(cvNome(c))}</h2><div class="muted peq">${esc(cvFone(c.telefone))}</div></div>
+  let diaAntes = "";
+  const baloes = CV.msgs.map(m => { const d = cvDia(m.criado_em), sep = d && d !== diaAntes ? `<div class="cv-dia">${esc(d)}</div>` : ""; diaAntes = d || diaAntes; return sep + balao(m); }).join("");
+  const nome = cvNome(c), fone = cvFone(c.telefone), perfil = c.nome_contato && c.nome_contato !== nome ? c.nome_contato : "";
+  const sub = [fone !== nome ? fone : "", perfil ? `no WhatsApp: ${perfil}` : ""].filter(Boolean).join(" · ");
+  box.innerHTML = `<div class="cv-cab"><button type="button" class="cv-volta" id="cvVoltaLista" aria-label="Voltar para as conversas"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
+      ${cvAvatar(c)}<div class="cv-quem"><h2>${esc(nome)}</h2>${sub ? `<div class="cv-sub">${esc(sub)}</div>` : ""}</div>
       <div class="cv-badges"><span class="badge ${ecl}">${en}</span><span class="badge ${tcl}">${tn}</span></div></div>
     ${resumo}
-    <div class="cv-acoes">${c.removida_em
+    <div class="cv-fio" tabindex="0" role="log" aria-label="Mensagens com ${esc(nome)}">${CV.msgs.length ? baloes : `<div class="cv-dia">Sem mensagens.</div>`}</div>
+    <div class="cv-rodape"><div class="cv-acoes">${c.removida_em
       ? `${pode ? `<button class="btn pri" type="button" id="cvVoltar">Voltar para a lista</button>` : ""}<span class="muted peq">Fora da lista desde ${esc(cvQuando(c.removida_em))}. Se o contato escrever de novo, ela volta sozinha.</span>`
       : `${pode && c.estado_ia !== "encerrada" ? `<button class="btn pri" type="button" id="cvAssumir">${ic("wa")}Assumir no WhatsApp</button>` : ""}
       ${pode && c.estado_ia === "atendimento_humano" ? `<button class="btn" type="button" id="cvDevolver">Devolver para IA</button>` : ""}
       ${c.estado_ia === "encerrada" ? `<span class="muted peq">O contato pediu para não receber mensagens.</span>` : ""}
       ${pode ? `<button class="btn ghost cv-remover" type="button" id="cvRemover">Remover da lista</button>` : ""}`}</div>
-    <div class="cv-fio">${CV.msgs.length ? CV.msgs.map(balao).join("") : `<div class="muted peq">Sem mensagens.</div>`}</div>
-    ${c.removida_em ? "" : `<p class="muted peq">Em modo sombra a IA não envia nada: copie a sugestão e responda pelo seu WhatsApp. "Assumir" pausa a IA nesta conversa.</p>`}`;
+    ${c.removida_em ? "" : `<p class="cv-nota">Em modo sombra a IA não envia nada: copie a sugestão e responda pelo seu WhatsApp. "Assumir" pausa a IA nesta conversa.</p>`}</div>`;
+  const rolo = box.querySelector(".cv-fio"), onde = CV.rolagem;
+  rolo.scrollTop = onde && onde.id === id && !onde.noFim ? onde.topo : rolo.scrollHeight;
+  box.querySelector("#cvVoltaLista").onclick = cvVoltarParaLista;
   box.querySelectorAll("[data-cv-copiar]").forEach(b => b.onclick = async () => { const m = CV.msgs.find(x => String(x.id) === b.dataset.cvCopiar); await copiarTexto(m?.texto || ""); toast("Sugestão copiada."); });
   const as = box.querySelector("#cvAssumir");
   if (as) as.onclick = async () => {

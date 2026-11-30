@@ -84,8 +84,28 @@ function cadAssinar(corpo, d) {
   return `${texto.trimEnd()}\n\n${[cadTxt(d.dono_nome), empresa && ultima !== cadSemAcento(empresa) ? empresa : "", cadTxt(d.dono_celular)].filter(Boolean).join("\n")}`;
 }
 
+// O nome da empresa mudou no Meu cadastro: as mensagens prontas (escritas com o nome antigo ou com o nome da conta) saem com o novo.
+// Só depois de salvar no Meu cadastro, só para empresa, e só o nome inteiro, como palavra.
+function cadTrocarNome(msg, d, conta) {
+  let texto = String(msg || "");
+  const novo = cadTxt(d?.empresa_nome), n = cadSemAcento(novo);
+  if (!texto || !d?.tipo_conta || d.tipo_conta === "pessoa" || !novo) return texto;
+  const antigos = [conta, ...(Array.isArray(d.empresa_anteriores) ? d.empresa_anteriores : [])].map(cadTxt)
+    .filter(a => a.length >= 4 && cadSemAcento(a) !== n).sort((a, b) => b.length - a.length);
+  for (const antigo of antigos) {
+    const t = cadSemAcento(texto), x = cadSemAcento(antigo);
+    if (t.length !== texto.length) break;
+    const achados = [], jaNovo = [];
+    for (let j = t.indexOf(n); j >= 0; j = t.indexOf(n, j + 1)) jaNovo.push(j);
+    for (let i = t.indexOf(x); i >= 0; i = t.indexOf(x, i + x.length))   // fora o trecho que já faz parte do nome novo ("Alfa" dentro de "Alfa Motores")
+      if (!/[a-z0-9]/.test(t[i - 1] || "") && !/[a-z0-9]/.test(t[i + x.length] || "") && !jaNovo.some(j => j <= i && i + x.length <= j + n.length)) achados.push(i);
+    for (const i of achados.reverse()) texto = texto.slice(0, i) + novo + texto.slice(i + x.length);
+  }
+  return texto;
+}
+
 // Usadas pelo painel (index.html): aplicam o cadastro carregado.
-const cadMensagem = (texto, idioma) => idioma === "en" ? String(texto || "") : cadPessoalizar(texto, S.cadastro?.dados, S.empresaNome);
+const cadMensagem = (texto, idioma) => idioma === "en" ? String(texto || "") : cadPessoalizar(cadTrocarNome(texto, S.cadastro?.dados, S.empresaNome), S.cadastro?.dados, S.empresaNome);
 const cadCorpoEmail = texto => cadAssinar(texto, S.cadastro?.dados);
 
 // ---------------------------------------------------------------- Início
@@ -110,6 +130,17 @@ function cadExemplo(d) {
   }
   const empresa = d.tipo_conta === "pessoa" ? "" : cadTxt(d.empresa_nome) || "sua empresa";
   return { texto: cadPessoalizar("Olá, tudo bem? Pesquisei a Loja Exemplo na internet e quis falar com vocês. Posso mostrar, sem compromisso?", { ...d, empresa_nome: empresa }, S.empresaNome), rotulo: "Exemplo" };
+}
+
+// Antes e depois para o pré-save: uma mensagem pronta que cite o nome antigo; sem nenhuma, um modelo.
+function cadExemploDeTroca(antes, dados) {
+  const guardado = S.cadastro.dados || {};
+  const novo = { ...dados, empresa_anteriores: [...(guardado.empresa_anteriores || []), antes] };
+  let base = "";
+  for (const e of S.empresas || []) for (const k of e.campanhas || [])
+    if (!base && k.mensagem_pt && k.idioma !== "en" && cadSemAcento(k.mensagem_pt).includes(cadSemAcento(antes))) base = k.mensagem_pt;
+  base = base || `Olá, tudo bem? Aqui é da ${antes}. Posso mostrar, sem compromisso?`;
+  return { antes: cadPessoalizar(cadTrocarNome(base, guardado, S.empresaNome), guardado, S.empresaNome), depois: cadPessoalizar(cadTrocarNome(base, novo, S.empresaNome), novo, S.empresaNome) };
 }
 
 function cadCampoHtml(k, d, dis, obrig) {
@@ -178,15 +209,29 @@ async function cadastroTela(el) {
         primeiro?.focus(); toast(`Confira: ${erros.map(([k]) => CAD_CAMPOS[k][0]).join(", ")}.`, true); return;
       }
       const dados = Object.fromEntries([["tipo_conta", d.tipo_conta], ...visiveis.map(k => [k, cadTxt(d[k])]).filter(([, v]) => v)]);
-      const botao = el.querySelector("#cadSalvar"); botao.disabled = true; botao.textContent = "Salvando…";
-      try {
-        await rpc("nexo_meu_cadastro_salvar", { p_agente: S.agente, p_dados: dados });
-        S.cadastro = { ...S.cadastro, dados, atualizado_em: new Date().toISOString() };
-        botao.disabled = false; botao.textContent = "Salvar cadastro";
-        el.querySelector("#cadEstado").textContent = "Cadastro salvo.";
-        toast("Cadastro salvo. As mensagens já saem com estes dados.");
-        pintarNav();
-      } catch (e) { botao.disabled = false; botao.textContent = "Salvar cadastro"; toast(msgErro(e), true); }
+      const gravarCadastro = async () => {
+        const botao = el.querySelector("#cadSalvar"); botao.disabled = true; botao.textContent = "Salvando…";
+        try {
+          await rpc("nexo_meu_cadastro_salvar", { p_agente: S.agente, p_dados: dados });
+          S.cadastro = { ...S.cadastro, dados, atualizado_em: new Date().toISOString() };
+          await cadCarregar();   // traz a lista de nomes anteriores, feita no banco
+          botao.disabled = false; botao.textContent = "Salvar cadastro";
+          el.querySelector("#cadEstado").textContent = "Cadastro salvo.";
+          toast("Cadastro salvo. As mensagens já saem com estes dados.");
+          pintarNav();
+        } catch (e) { botao.disabled = false; botao.textContent = "Salvar cadastro"; toast(msgErro(e), true); }
+      };
+      // Pré-save: se o nome da empresa vai mudar nas mensagens, mostra antes e depois e só grava com a confirmação.
+      const antes = S.cadastro.dados?.tipo_conta ? cadTxt(S.cadastro.dados.empresa_nome) : cadTxt(S.cadastro.empresa_conta);
+      if (dados.tipo_conta === "empresa" && antes && cadSemAcento(antes) !== cadSemAcento(dados.empresa_nome)) {
+        const exemplo = cadExemploDeTroca(antes, dados);
+        confirmar("Confira antes de salvar", `O nome nas mensagens passa de <b>${esc(antes)}</b> para <b>${esc(dados.empresa_nome)}</b>, também nas que já estão prontas.</p>
+          <div class="peq muted">Como sai hoje</div><div class="msg" id="cadAntes">${esc(exemplo.antes)}</div>
+          <div class="peq muted" style="margin-top:8px">Como vai sair</div><div class="msg" id="cadDepois">${esc(exemplo.depois)}</div><p class="t2" style="margin:0">`, gravarCadastro, "Confirmar e salvar");
+        document.querySelector("#modal [data-fechar]")?.focus();
+        return;
+      }
+      await gravarCadastro();
     };
   };
   desenhar();

@@ -14,6 +14,7 @@ import datetime
 import functools
 import http.server
 import json
+import os
 import pathlib
 import re
 import threading
@@ -214,6 +215,7 @@ def rod_rpc(nome, args):
 
 CANAIS = {"dados": {}, "passos": {}, "atualizado_em": None}   # nexo_canais_cadastro / nexo_canais_salvar
 CADASTRO = {}   # nexo_meu_cadastro: cada teste monta (vazio = banco sem a função)
+LINKS = {}      # nexo_meus_links: {"lista": [...]} (vazio = banco sem a função)
 
 
 def sdr_cfg_inicial():
@@ -373,7 +375,28 @@ def rpc_falso(nome, args, com_onca=True, master=False):
     if nome == "nexo_meu_cadastro_salvar" and CADASTRO:
         if FALHAR.get("cadastro"):
             raise PermissionError(FALHAR["cadastro"])
-        CADASTRO["dados"] = dict(args["p_dados"]); CADASTRO["atualizado_em"] = "2026-11-30T15:00:00Z"
+        antes = CADASTRO["dados"]; anteriores = list(antes.get("empresa_anteriores") or [])
+        nome_antes = antes.get("empresa_nome") if antes.get("tipo_conta") else CADASTRO.get("empresa_conta")
+        if nome_antes and nome_antes != args["p_dados"].get("empresa_nome") and args["p_dados"].get("tipo_conta") == "empresa":
+            anteriores = (anteriores + [nome_antes])[-5:]   # como o banco faz
+        CADASTRO["dados"] = {**args["p_dados"], **({"empresa_anteriores": anteriores} if anteriores else {})}; CADASTRO["atualizado_em"] = "2026-11-30T15:00:00Z"
+        return {"ok": True}
+    if nome == "nexo_meus_links" and LINKS:
+        return json.loads(json.dumps(LINKS["lista"]))
+    if nome == "nexo_meu_link_salvar" and LINKS:
+        if FALHAR.get("links"):
+            raise PermissionError(FALHAR["links"])
+        novo = {"id": args.get("p_id") or f"ln{len(LINKS['lista']) + 1}", "nome": args["p_nome"], "url": args["p_url"], "quando": args.get("p_quando")}
+        LINKS["lista"] = [novo if l["id"] == novo["id"] else l for l in LINKS["lista"]] if args.get("p_id") else LINKS["lista"] + [novo]
+        return {"ok": True, "id": novo["id"]}
+    if nome == "nexo_meu_link_excluir" and LINKS:
+        LINKS["lista"] = [l for l in LINKS["lista"] if l["id"] != args["p_id"]]
+        for k in (k for e in EMPRESAS_P for k in e.get("campanhas", []) if k.get("link_id") == args["p_id"]):
+            k.update({"link_id": None, "link_origem": None, "link_chamada": None})
+        return {"ok": True}
+    if nome == "nexo_prospect_link_do_lead" and LINKS:
+        for k in (k for e in EMPRESAS_P if e["id"] == args["p_empresa"] for k in e.get("campanhas", []) if k["id"] == args["p_campanha"]):
+            k.update({"link_id": args.get("p_link"), "link_origem": "pessoa", "link_chamada": None})
         return {"ok": True}
     if nome == "nexo_canais_cadastro":
         return {"empresa_id": "emp-p", **json.loads(json.dumps(CANAIS))}
@@ -886,7 +909,7 @@ class System(unittest.TestCase):
 
 
 class Prospect(unittest.TestCase):
-    MODULOS = ["inicio", "cadastro", "crm", "enviar", "tarefas", "campanhas", "plano", "ajuda"]
+    MODULOS = ["inicio", "cadastro", "plano", "links", "crm", "campanhas", "enviar", "tarefas", "ajuda"]   # a ordem do menu em grupos
 
     def test_login_abre_sem_erros(self):
         p = Pagina(logado=False)
@@ -3323,6 +3346,110 @@ class ConversasSdr(unittest.TestCase):
         finally:
             p.fechar(); contexto = original
 
+    # 30/11/2026: layout estilo WhatsApp (pedido do Ricardo): barrinha com círculo, nome e número
+    def foto(self, pg, nome):
+        if os.environ.get("NEXO_FOTOS"):
+            pg.screenshot(path=os.path.join(os.environ["NEXO_FOTOS"], nome + ".png"))
+
+    def conversa_cheia(self):
+        CONVERSAS_SDR[1].update({"nome_contato": "Ana Exemplo", "lead_nome": None})
+        CONVERSAS_SDR[2].update({"nome_contato": None, "lead_nome": None})
+        MENSAGENS_SDR["cv1"] = [{"id": i, "direcao": "entrada" if i % 2 else "saida", "autor": "lead" if i % 2 else "humano", "texto": f"Mensagem número {i} " + "texto " * (i % 7),
+                                 "status": None if i % 2 else "enviada", "criado_em": f"2026-11-{24 if i < 12 else 25}T15:{i:02d}:00Z"} for i in range(1, 31)]
+        MENSAGENS_SDR["cv1"].append({"id": 99, "direcao": "saida", "autor": "ia", "texto": "Sugestão com um endereço comprido https://exemplo.com.br/" + "y" * 140, "status": "sugerida", "criado_em": "2026-11-25T16:00:00Z"})
+
+    def test_barrinha_mostra_nome_numero_e_circulo_no_lugar_da_foto(self):
+        self.conversa_cheia()
+        p = Pagina(largura=1440)
+        try:
+            pg = p.abrir("/#/conversas", 1800)
+            pg.click('[data-cv-aba="todas"]'); pg.wait_for_timeout(200)
+            self.assertEqual(pg.eval_on_selector_all(".cv-item b", "xs => xs.map(x => x.textContent)"), ["Clínica Alfa", "Ana Exemplo", "+55 41 99999-0003"])
+            self.assertEqual(pg.eval_on_selector_all(".cv-item .cv-av", "xs => xs.map(x => x.textContent.trim())"), ["CA", "AE", ""])
+            self.assertIsNotNone(pg.query_selector('[data-cv-abrir="cv3"] .cv-av svg'), "sem nome: o boneco")
+            self.assertIsNone(pg.query_selector('[data-cv-abrir="cv3"] .cv-num'), "o número não aparece duas vezes")
+            self.assertEqual(pg.inner_text('[data-cv-abrir="cv2"] .cv-num'), "+55 41 99999-0002")
+            pg.click('[data-cv-abrir="cv2"]'); pg.wait_for_timeout(500)
+            self.assertEqual(pg.inner_text(".cv-cab h2"), "Ana Exemplo")
+            self.assertEqual(pg.inner_text(".cv-cab .cv-sub"), "+55 41 99999-0002")
+            self.assertEqual(pg.inner_text(".cv-cab .cv-av"), "AE")
+            CONVERSAS_SDR[0]["nome_contato"] = "Carla"
+            pg.evaluate("cvAtualizar()"); pg.wait_for_timeout(800)
+            pg.click('[data-cv-abrir="cv1"]'); pg.wait_for_timeout(500)
+            self.assertIn("no WhatsApp: Carla", pg.inner_text(".cv-cab .cv-sub"), "cliente da lista com outro nome no WhatsApp")
+            self.assertEqual(p.erros, [])
+        finally:
+            p.fechar()
+
+    def test_baloes_dos_dois_lados_com_hora_e_separacao_por_dia(self):
+        self.conversa_cheia()
+        p = Pagina(largura=1440)
+        try:
+            pg = p.abrir("/#/conversas", 1800)
+            pg.click('[data-cv-abrir="cv1"]'); pg.wait_for_timeout(600)
+            self.assertEqual(pg.eval_on_selector_all(".cv-dia", "xs => xs.map(x => x.textContent)"), ["24/11/2026", "25/11/2026"])
+            lados = pg.evaluate("() => { const f = document.querySelector('.cv-fio').getBoundingClientRect(); return ['.cv-msg.lead', '.cv-msg.nos'].map(q => { const r = document.querySelector(q).getBoundingClientRect(); return [r.left - f.left, f.right - r.right]; }); }")
+            self.assertLess(lados[0][0], lados[0][1], "o contato fica à esquerda"); self.assertGreater(lados[1][0], lados[1][1], "a equipe fica à direita")
+            self.assertEqual(pg.inner_text(".cv-msg.lead .cv-meta"), "12:01")
+            self.assertEqual(pg.query_selector_all(".cv-msg.lead .cv-rot"), [], "no WhatsApp o balão do contato não tem rótulo")
+            self.assertIn("Você", pg.inner_text(".cv-msg.nos .cv-rot"))
+            cores = pg.evaluate("() => [getComputedStyle(document.querySelector('#cvAssumir')).backgroundColor, getComputedStyle(document.querySelector('#cvAssumir')).backgroundImage, getComputedStyle(document.querySelector('.cv-cab h2')).fontFamily]")
+            self.assertEqual(cores[:2], ["rgb(0, 168, 132)", "none"], "botão verde do WhatsApp"); self.assertNotIn("Syne", cores[2])
+            fim = "() => { const f = document.querySelector('.cv-fio'); return f.scrollHeight - f.scrollTop - f.clientHeight; }"
+            self.assertLessEqual(pg.evaluate(fim), 2, "abre na mensagem mais nova")
+            pg.evaluate("document.querySelector('.cv-fio').scrollTop = 40")
+            pg.evaluate("cvAtualizar()"); pg.wait_for_timeout(900)
+            self.assertEqual(pg.evaluate("document.querySelector('.cv-fio').scrollTop"), 40, "a atualização automática não tira a pessoa de onde está lendo")
+            self.foto(pg, "wa-escuro-1440")
+            self.assertEqual(p.erros, [])
+        finally:
+            p.fechar()
+
+    def test_no_celular_abre_so_a_conversa_e_a_seta_volta_para_a_lista(self):
+        self.conversa_cheia()
+        for tema in ("escuro", "claro", "cafe"):
+            p = Pagina(largura=390, local={"nexo.tema": tema})
+            try:
+                p.page.set_viewport_size({"width": 390, "height": 844})
+                pg = p.abrir("/#/conversas", 1800)
+                pg.click('[data-cv-aba="todas"]'); pg.wait_for_timeout(200)
+                self.assertTrue(pg.is_visible(".cv-lista")); self.assertFalse(pg.is_visible(".cv-det"))
+                self.assertLessEqual(pg.evaluate("document.documentElement.scrollWidth"), 390)
+                self.foto(pg, f"wa-{tema}-lista-390")
+                pg.click('[data-cv-abrir="cv1"]'); pg.wait_for_timeout(900)
+                self.assertFalse(pg.is_visible(".cv-lista")); self.assertTrue(pg.is_visible(".cv-cab")); self.assertTrue(pg.is_visible("#cvVoltaLista"))
+                self.assertTrue(pg.is_visible("#cvAssumir"))
+                sobra = pg.evaluate("() => [document.documentElement.scrollWidth - 390, ...[...document.querySelectorAll('.cv-det, .cv-fio, .cv-cab, .cv-rodape')].map(e => e.scrollWidth - e.clientWidth)]")
+                self.assertLessEqual(max(sobra), 1, (tema, sobra))
+                self.foto(pg, f"wa-{tema}-conversa-390")
+                pg.click("#cvVoltaLista"); pg.wait_for_timeout(400)
+                self.assertTrue(pg.is_visible(".cv-lista")); self.assertFalse(pg.is_visible(".cv-det"))
+                self.assertEqual(pg.evaluate("document.activeElement.dataset.cvAbrir"), "cv1")
+                self.assertEqual(p.erros, [])
+            finally:
+                p.fechar()
+        for tema in ("claro", "cafe"):
+            p = Pagina(largura=1440, local={"nexo.tema": tema})
+            try:
+                pg = p.abrir("/#/conversas", 1800)
+                pg.click('[data-cv-abrir="cv1"]'); pg.wait_for_timeout(600)
+                self.assertTrue(pg.is_visible(".cv-lista")); self.assertFalse(pg.is_visible("#cvVoltaLista"))
+                self.foto(pg, f"wa-{tema}-1440")
+            finally:
+                p.fechar()
+
+    def test_nome_do_perfil_nunca_vira_html(self):
+        CONVERSAS_SDR[0].update({"lead_nome": None, "nome_contato": '<img src=x onerror=alert(1)> "<b>x</b>'})
+        p = Pagina()
+        try:
+            pg = p.abrir("/#/conversas", 1800)
+            pg.click('[data-cv-abrir="cv1"]'); pg.wait_for_timeout(500)
+            self.assertIsNone(pg.query_selector(".cv-grade img")); self.assertEqual(len(pg.query_selector_all(".cv-item b b, .cv-cab b")), 0)
+            self.assertIn("<img src=x", pg.inner_text(".cv-cab h2"))
+            self.assertEqual(p.erros, [])
+        finally:
+            p.fechar()
+
     def test_sem_conversas_explica_o_que_vai_aparecer(self):
         CONVERSAS_SDR.clear()
         p = Pagina()
@@ -3909,7 +4036,7 @@ class MeuCadastro(unittest.TestCase):
             try:
                 pg = p.abrir("/#/inicio", 1800)
                 menu = pg.eval_on_selector_all("#nav a", "xs => xs.map(x => x.getAttribute('href'))")
-                self.assertEqual(menu[:2], ["#/inicio", "#/cadastro"])
+                self.assertEqual(menu[:4], ["#/inicio", "#/cadastro", "#/plano", "#/links"])
                 self.assertIn("Faça o seu cadastro", pg.inner_text(".cad-chamada"))
                 pg.click(".cad-chamada a"); pg.wait_for_timeout(700)
                 self.assertTrue(pg.evaluate("location.hash").startswith("#/cadastro"))
@@ -4044,6 +4171,357 @@ class MeuCadastro(unittest.TestCase):
             self.assertEqual(pg.inner_text("#cadEstado"), "Cadastro salvo.")
         finally:
             p.fechar()
+
+
+class MeusLinks(unittest.TestCase):
+    """30/11/2026 (pedido do Ricardo): aba Meus links com pré-save; o link do produto vai junto com a mensagem; nome novo da empresa."""
+
+    MSG = "Olá, tudo bem? Aqui é da Oficina Alfa. Vi o perfil de vocês. Posso mostrar?"
+    PORT = "https://exemplo.com.br/portfolio"
+    AGENDA = "https://exemplo.com.br/agenda"
+    FRASE = "Deixo aqui alguns sites que já fiz:"
+    COM_LINK = MSG + "\n\n" + FRASE + "\n" + PORT
+
+    def setUp(self):
+        SITUACAO.clear(); FALHAR.clear(); CADASTRO.clear(); PAPEL_PROSPECT.clear()
+        LINKS.clear(); LINKS["lista"] = [{"id": "ln1", "nome": "Portfólio de sites", "url": self.PORT, "quando": "quem quer ver sites já feitos"},
+                                         {"id": "ln2", "nome": "Agenda online", "url": self.AGENDA, "quando": None}]
+        self.empresas = json.loads(json.dumps(EMPRESAS_P))
+        EMPRESAS_P[0]["email"] = "contato@clinica.exemplo"
+        EMPRESAS_P[0]["campanhas"] = [{"id": "c1", "nome": "Sites", "prioridade": "alta", "idioma": "pt", "mensagem_pt": self.MSG,
+                                       "link_id": "ln1", "link_origem": "ia", "link_chamada": self.FRASE}]
+
+    def tearDown(self):
+        LINKS.clear(); FALHAR.clear(); SITUACAO.clear(); CADASTRO.clear(); PAPEL_PROSPECT.clear(); EMPRESAS_P[:] = self.empresas
+
+    def chamadas(self, p, nome):
+        return [a for n, a in p.args if n == nome]
+
+    def sem_estouro(self, pg, onde):
+        sobra = pg.evaluate("() => [document.documentElement.scrollWidth - window.innerWidth, ...[...document.querySelectorAll("
+                            "'#main .card, #drawer.on .drawer-b, #modal.on, #modal.on .modal-b')].map(e => e.scrollWidth - e.clientWidth)]")
+        self.assertLessEqual(max(sobra), 1, f"{onde}: {sobra}")
+
+    def foto(self, pg, nome):
+        pasta = os.environ.get("NEXO_FOTOS")
+        if pasta:
+            pg.screenshot(path=os.path.join(pasta, nome + ".png"))
+
+    def test_aba_com_a_lista_no_computador_e_no_celular(self):
+        LINKS["lista"][1]["url"] = "https://exemplo.com.br/um-endereco-bem-comprido-" + "x" * 120
+        for largura in (1440, 390):
+            p = Pagina(largura=largura)
+            try:
+                pg = p.abrir("/#/links", 1800)
+                self.assertEqual(pg.eval_on_selector_all(".ml-item h2", "xs => xs.map(x => x.textContent)"), ["Portfólio de sites", "Agenda online"])
+                self.assertEqual(pg.inner_text(".ml-item:first-child .ml-url"), "exemplo.com.br/portfolio")
+                self.assertIn("Quando usar: quem quer ver sites já feitos", pg.inner_text(".ml-lista"))
+                self.assertIn("Ela nunca cria endereço", pg.inner_text(".ml"))
+                self.sem_estouro(pg, f"aba {largura}")
+                self.foto(pg, f"links-aba-{largura}")
+                self.assertEqual(p.erros, [])
+            finally:
+                p.fechar()
+
+    def test_pre_save_mostra_como_sai_e_so_grava_depois_de_confirmar(self):
+        for largura in (1440, 390):
+            LINKS["lista"] = LINKS["lista"][:2]
+            p = Pagina(largura=largura)
+            try:
+                pg = p.abrir("/#/links", 1800)
+                pg.click("#mlNovo"); pg.wait_for_timeout(250)
+                pg.click("#mlForm button[type=submit]"); pg.wait_for_timeout(200)
+                self.assertIn("nome do produto", pg.inner_text('[data-ml-erro="nome"]'))
+                self.assertEqual(pg.evaluate("document.activeElement.id"), "ml_nome")
+                pg.fill("#ml_nome", "agenda ONLINE"); pg.fill("#ml_url", "javascript:alert(1)")
+                pg.click("#mlForm button[type=submit]"); pg.wait_for_timeout(200)
+                self.assertIn("Já existe um link com esse nome", pg.inner_text('[data-ml-erro="nome"]'))
+                self.assertIn("Confira o link", pg.inner_text('[data-ml-erro="url"]'))
+                pg.fill("#ml_nome", "Catálogo de peças"); pg.fill("#ml_url", "exemplo.com.br/catalogo"); pg.fill("#ml_quando", "quem pergunta por peças")
+                self.sem_estouro(pg, f"formulário {largura}")
+                pg.click("#mlForm button[type=submit]"); pg.wait_for_timeout(250)
+                self.assertEqual(pg.inner_text("#modal h2"), "Confira antes de salvar")
+                previa = pg.inner_text("#mlPrevia")
+                self.assertIn("Aqui é da Oficina Alfa.", previa)
+                self.assertTrue(previa.rstrip().endswith("Veja aqui:\nhttps://exemplo.com.br/catalogo"), previa)
+                self.sem_estouro(pg, f"pré-save {largura}")
+                self.foto(pg, f"links-presave-{largura}")
+                self.assertEqual(self.chamadas(p, "nexo_meu_link_salvar"), [], "conferir não grava")
+                pg.click("#mlVoltar"); pg.wait_for_timeout(200)
+                self.assertEqual([pg.input_value(x) for x in ("#ml_nome", "#ml_url", "#ml_quando")], ["Catálogo de peças", "exemplo.com.br/catalogo", "quem pergunta por peças"])
+                pg.click("#mlForm button[type=submit]"); pg.wait_for_timeout(200); pg.click("#mlGravar"); pg.wait_for_timeout(900)
+                gravado = self.chamadas(p, "nexo_meu_link_salvar")
+                self.assertEqual(len(gravado), 1)
+                self.assertEqual({k: gravado[0][k] for k in ("p_id", "p_nome", "p_url", "p_quando")},
+                                 {"p_id": None, "p_nome": "Catálogo de peças", "p_url": "https://exemplo.com.br/catalogo", "p_quando": "quem pergunta por peças"})
+                self.assertEqual(len(pg.query_selector_all(".ml-item")), 3)
+                self.assertEqual(p.erros, [])
+            finally:
+                p.fechar()
+
+    def test_editar_passa_pelo_pre_save_e_excluir_pede_confirmacao(self):
+        p = Pagina()
+        try:
+            pg = p.abrir("/#/links", 1800)
+            pg.click('[data-ml="ln1"] [data-ml-editar]'); pg.wait_for_timeout(250)
+            self.assertEqual(pg.inner_text("#modal h2"), "Editar link")
+            self.assertEqual(pg.input_value("#ml_url"), "exemplo.com.br/portfolio")
+            pg.fill("#ml_nome", "Sites prontos"); pg.click("#mlForm button[type=submit]"); pg.wait_for_timeout(250)
+            pg.click("#mlGravar"); pg.wait_for_timeout(900)
+            self.assertEqual(self.chamadas(p, "nexo_meu_link_salvar")[-1]["p_id"], "ln1")
+            self.assertIn("Sites prontos", pg.inner_text(".ml-lista"))
+            pg.click('[data-ml="ln2"] [data-ml-excluir]'); pg.wait_for_timeout(250)
+            self.assertIn("Os contatos e as mensagens não são apagados", pg.inner_text("#modal"))
+            self.assertEqual(self.chamadas(p, "nexo_meu_link_excluir"), [])
+            pg.click("#modal [data-fechar]"); pg.wait_for_timeout(300)
+            self.assertEqual(self.chamadas(p, "nexo_meu_link_excluir"), [], "cancelar não apaga")
+            pg.click('[data-ml="ln2"] [data-ml-excluir]'); pg.wait_for_timeout(250)
+            pg.click("#modal .btn.danger"); pg.wait_for_timeout(1500)
+            self.assertEqual(self.chamadas(p, "nexo_meu_link_excluir")[-1]["p_id"], "ln2")
+            self.assertEqual(len(pg.query_selector_all(".ml-item")), 1)
+            self.assertEqual(p.erros, [])
+        finally:
+            p.fechar()
+
+    def test_erro_ao_salvar_avisa_e_deixa_tentar_de_novo(self):
+        FALHAR["links"] = "sem_permissao"
+        p = Pagina()
+        try:
+            pg = p.abrir("/#/links", 1800)
+            pg.click("#mlNovo"); pg.fill("#ml_nome", "Catálogo"); pg.fill("#ml_url", "exemplo.com.br/c")
+            pg.click("#mlForm button[type=submit]"); pg.wait_for_timeout(200); pg.click("#mlGravar"); pg.wait_for_timeout(700)
+            self.assertIn("papel não permite", pg.inner_text("#toast"))
+            self.assertTrue(pg.is_enabled("#mlGravar"))
+        finally:
+            p.fechar()
+
+    def test_o_link_vai_junto_em_tudo_que_envia_ou_copia(self):
+        p = Pagina()
+        try:
+            pg = p.abrir("/#/enviar", 1800)
+            self.assertEqual(pg.inner_text(".fila-msg").strip(), self.COM_LINK)
+            self.assertIn(urllib.parse.quote(self.COM_LINK, safe="!'()*"), pg.get_attribute(".fila-enviar", "href"))
+            pg.click("[data-fila-ficha]"); pg.wait_for_timeout(900)
+            links = pg.eval_on_selector_all("#drawer a[data-copia]", "xs => xs.map(x => x.href)")
+            wa = next(h for h in links if h.startswith("https://wa.me/"))
+            self.assertEqual(urllib.parse.unquote(wa.split("?text=")[1]), self.COM_LINK)
+            email = urllib.parse.unquote(next(h for h in links if h.startswith("mailto:")).split("?body=")[1])
+            self.assertIn(self.FRASE + "\n" + self.PORT, email)
+            self.assertEqual(email.count(self.PORT), 1)
+            self.assertIn(self.PORT, pg.inner_text("#fAba"))
+            self.assertEqual(p.erros, [])
+        finally:
+            p.fechar()
+
+    def test_na_ficha_a_pessoa_troca_ou_tira_o_link(self):
+        for largura in (1440, 390):
+            EMPRESAS_P[0]["campanhas"][0].update({"link_id": "ln1", "link_origem": "ia", "link_chamada": self.FRASE})
+            p = Pagina(largura=largura)
+            try:
+                pg = p.abrir("/#/enviar", 1800)
+                pg.click("[data-fila-ficha]"); pg.wait_for_timeout(900)
+                self.assertEqual(pg.input_value("[data-ml-sel]"), "ln1")
+                self.assertIn("Escolhido pela IA.", pg.inner_text(".ml-sel"))
+                self.sem_estouro(pg, f"ficha {largura}")
+                pg.locator(".ml-sel").scroll_into_view_if_needed(); self.foto(pg, f"links-ficha-{largura}")
+                pg.select_option("[data-ml-sel]", "ln2"); pg.wait_for_timeout(1200)
+                a = self.chamadas(p, "nexo_prospect_link_do_lead")[-1]
+                self.assertEqual({k: a[k] for k in ("p_empresa", "p_campanha", "p_link")}, {"p_empresa": "e1", "p_campanha": "c1", "p_link": "ln2"})
+                self.assertIn("Escolhido por você.", pg.inner_text(".ml-sel"))
+                texto = pg.inner_text("#fAba")
+                self.assertIn("Veja aqui:\n" + self.AGENDA, texto); self.assertNotIn(self.PORT, texto)
+                pg.select_option("[data-ml-sel]", ""); pg.wait_for_timeout(1200)
+                self.assertIsNone(self.chamadas(p, "nexo_prospect_link_do_lead")[-1]["p_link"])
+                texto = pg.inner_text("#fAba")
+                self.assertNotIn(self.AGENDA, texto); self.assertNotIn("Veja aqui:", texto)
+                self.assertEqual(p.erros, [])
+            finally:
+                p.fechar()
+
+    def test_mensagem_sem_escolha_sai_sem_link_e_avisa_na_ficha(self):
+        EMPRESAS_P[0]["campanhas"][0].update({"link_id": None, "link_origem": None, "link_chamada": None})
+        p = Pagina()
+        try:
+            pg = p.abrir("/#/enviar", 1800)
+            self.assertEqual(pg.inner_text(".fila-msg").strip(), self.MSG)
+            pg.click("[data-fila-ficha]"); pg.wait_for_timeout(900)
+            self.assertIn("Ainda sem escolha", pg.inner_text("[data-ml-sel]"))
+            self.assertIn("A IA ainda vai escolher", pg.inner_text(".ml-sel"))
+            EMPRESAS_P[0]["campanhas"][0]["link_origem"] = "ia"   # a IA olhou e não achou link que combine
+            pg.reload(); pg.wait_for_timeout(1800)
+            pg.evaluate("location.hash = '#/enviar'"); pg.wait_for_timeout(700)
+            pg.click("[data-fila-ficha]"); pg.wait_for_timeout(900)
+            self.assertIn("A IA não viu link que combine", pg.inner_text(".ml-sel"))
+            self.assertEqual(p.erros, [])
+        finally:
+            p.fechar()
+
+    def test_nome_novo_da_empresa_tem_pre_save_e_vale_nas_mensagens_prontas(self):
+        pronto = {"tipo_conta": "empresa", "dono_nome": "João da Silva", "dono_celular": "(45) 99999-0000", "empresa_nome": "Oficina Alfa"}
+        for novo, largura in (("Alfa Motores", 1440), ("Grupo Oficina Alfa", 390)):
+            CADASTRO.clear(); CADASTRO.update({"dados": dict(pronto), "empresa_conta": "Oficina Alfa", "atualizado_em": "2026-11-30T10:00:00Z"})
+            p = Pagina(largura=largura)
+            try:
+                pg = p.abrir("/#/cadastro", 1800)
+                pg.fill("#cad_empresa_nome", novo); pg.click("#cadSalvar"); pg.wait_for_timeout(300)
+                self.assertEqual(pg.inner_text("#modal h2"), "Confira antes de salvar")
+                self.assertIn("da Oficina Alfa.", pg.inner_text("#cadAntes"))
+                self.assertIn(f"da {novo}.", pg.inner_text("#cadDepois"))
+                self.sem_estouro(pg, f"nome {largura}")
+                self.foto(pg, f"nome-presave-{largura}")
+                self.assertEqual(self.chamadas(p, "nexo_meu_cadastro_salvar"), [], "conferir não grava")
+                pg.click("#modal [data-fechar]"); pg.wait_for_timeout(300)
+                self.assertEqual(self.chamadas(p, "nexo_meu_cadastro_salvar"), [], "cancelar não grava")
+                self.assertEqual(pg.input_value("#cad_empresa_nome"), novo, "o que foi digitado continua no campo")
+                pg.click("#cadSalvar"); pg.wait_for_timeout(300); pg.click("#modal .modal-f .btn:not([data-fechar])"); pg.wait_for_timeout(900)
+                self.assertEqual(self.chamadas(p, "nexo_meu_cadastro_salvar")[-1]["p_dados"]["empresa_nome"], novo)
+                pg.click("#cadSalvar"); pg.wait_for_timeout(600)
+                self.assertFalse(pg.is_visible("#modal.on"), "sem mudar o nome de novo, não pede conferência")
+                pg.evaluate("location.hash = '#/enviar'"); pg.wait_for_timeout(700)
+                sai = pg.inner_text(".fila-msg")
+                self.assertIn(f"Aqui é João, da {novo}.", sai); self.assertEqual(sai.count(novo), 1, sai)
+                self.assertIn(self.PORT, sai)
+                self.assertEqual(p.erros, [])
+            finally:
+                p.fechar()
+
+    def test_regras_da_troca_de_nome(self):
+        p = Pagina()
+        try:
+            pg = p.abrir("/#/inicio", 1500)
+            casos = [  # (mensagem, empresa nova, nome da conta, nomes anteriores, tipo, esperado)
+                ("Aqui é da Alfa. Tudo bem?", "Alfa Motores", "Alfa", [], "empresa", "Aqui é da Alfa Motores. Tudo bem?"),
+                ("Aqui é da Alfa Motores.", "Alfa Motores", "Alfa", [], "empresa", "Aqui é da Alfa Motores."),
+                ("Aqui é da Oficina Alfa Ltda.", "Alfa", "Oficina Alfa Ltda", [], "empresa", "Aqui é da Alfa."),
+                ("Aqui é da OFICINA ALFA.", "Grupo Oficina Alfa", "Oficina Alfa", [], "empresa", "Aqui é da Grupo Oficina Alfa."),
+                ("Somos a Velha Casa e a Casa do Meio.", "Casa Nova", "Casa do Meio", ["Velha Casa"], "empresa", "Somos a Casa Nova e a Casa Nova."),
+                ("A Alfaiataria é nossa vizinha.", "Beta", "Alfa", [], "empresa", "A Alfaiataria é nossa vizinha."),
+                ("Aqui é da ABC.", "Beta Ltda", "ABC", [], "empresa", "Aqui é da ABC."),
+                ("Aqui é da Oficina Alfa.", "Beta", "Oficina Alfa", [], "pessoa", "Aqui é da Oficina Alfa."),
+                ("Aqui é da Oficina Alfa.", "Beta", "Oficina Alfa", [], None, "Aqui é da Oficina Alfa."),
+            ]
+            for msg, nova, conta, antigos, tipo, esperado in casos:
+                sai = pg.evaluate("a => cadTrocarNome(a[0], { tipo_conta: a[4], empresa_nome: a[1], empresa_anteriores: a[3] }, a[2])", [msg, nova, conta, antigos, tipo])
+                self.assertEqual(sai, esperado, (msg, nova, conta, tipo))
+            junta = "a => mlJuntar(a[0], { url: 'https://exemplo.com.br/portfolio' }, a[1], a[2])"
+            self.assertEqual(pg.evaluate(junta, ["Oi!", "", "pt"]), "Oi!\n\nVeja aqui:\nhttps://exemplo.com.br/portfolio")
+            self.assertEqual(pg.evaluate(junta, ["Hi!", None, "en"]), "Hi!\n\nTake a look here:\nhttps://exemplo.com.br/portfolio")
+            for ja_tem in ("Veja https://exemplo.com.br/portfolio", "Veja exemplo.com.br/portfolio", ""):
+                self.assertEqual(pg.evaluate(junta, [ja_tem, "", "pt"]), ja_tem)
+        finally:
+            p.fechar()
+
+    def test_sem_a_funcao_no_banco_o_painel_continua_como_antes(self):
+        LINKS.clear()
+        p = Pagina()
+        try:
+            pg = p.abrir("/#/enviar", 1800)
+            self.assertEqual(pg.inner_text(".fila-msg").strip(), self.MSG)
+            pg.click("[data-fila-ficha]"); pg.wait_for_timeout(900)
+            self.assertIsNone(pg.query_selector("[data-ml-sel]")); self.assertIsNone(pg.query_selector(".ml-dica"))
+            pg.evaluate("fecharGaveta(); location.hash = '#/links'"); pg.wait_for_timeout(700)
+            self.assertIn("Não deu para abrir os links agora", pg.inner_text("#main"))
+            self.assertIsNone(pg.query_selector("#mlNovo"))
+            self.assertEqual(p.erros, [])
+        finally:
+            p.fechar()
+
+    def test_sem_nenhum_link_a_ficha_convida_a_cadastrar(self):
+        LINKS["lista"] = []; EMPRESAS_P[0]["campanhas"][0].update({"link_id": None, "link_origem": None, "link_chamada": None})
+        p = Pagina()
+        try:
+            pg = p.abrir("/#/links", 1800)
+            self.assertIn("Nenhum link ainda", pg.inner_text("#main"))
+            pg.evaluate("location.hash = '#/enviar'"); pg.wait_for_timeout(700)
+            pg.click("[data-fila-ficha]"); pg.wait_for_timeout(900)
+            pg.click(".ml-dica a"); pg.wait_for_timeout(700)
+            self.assertTrue(pg.evaluate("location.hash").startswith("#/links"))
+            self.assertFalse(pg.is_visible("#drawer.on"))
+            self.assertEqual(p.erros, [])
+        finally:
+            p.fechar()
+
+    def test_quem_so_le_nao_muda_nada(self):
+        PAPEL_PROSPECT.append("leitor")
+        p = Pagina()
+        try:
+            pg = p.abrir("/#/links", 1800)
+            self.assertEqual(len(pg.query_selector_all(".ml-item")), 2)
+            self.assertIsNone(pg.query_selector("#mlNovo")); self.assertIsNone(pg.query_selector("[data-ml-editar]")); self.assertIsNone(pg.query_selector("[data-ml-excluir]"))
+            self.assertEqual(p.erros, [])
+        finally:
+            p.fechar()
+
+    def test_texto_do_link_nunca_vira_html_nem_endereco_perigoso(self):
+        LINKS["lista"] = [{"id": "ln1", "nome": "<img src=x onerror=alert(1)>", "url": LINK_RUIM, "quando": "<b>x</b>"}]
+        p = Pagina()
+        try:
+            pg = p.abrir("/#/links", 1800)
+            self.assertIsNone(pg.query_selector(".ml-lista img")); self.assertIsNone(pg.query_selector(".ml-lista b"))
+            self.assertEqual(pg.get_attribute(".ml-item .ml-url", "href"), "#")
+            pg.evaluate("location.hash = '#/enviar'"); pg.wait_for_timeout(700)
+            pg.click("[data-fila-ficha]"); pg.wait_for_timeout(900)
+            self.assertIsNone(pg.query_selector("#drawer .ml-sel img"))
+            self.assertEqual(p.erros, [])
+        finally:
+            p.fechar()
+
+
+class MenuEmGrupos(unittest.TestCase):
+    """30/11/2026 (pedido do Ricardo): menu em grupos, Meu plano logo abaixo do Meu cadastro e Clientes em destaque."""
+
+    TUDO = {"tem_assinatura": True, "acesso": "total", "status": "ativa", "recursos": ["prospect", "prospect_sdr_whatsapp"], "limites": {}}
+
+    def setUp(self):
+        SITUACAO.clear(); SITUACAO["emp-p"] = dict(self.TUDO)
+
+    def tearDown(self):
+        SITUACAO.clear()
+
+    def test_ordem_grupos_e_destaque_no_computador(self):
+        for altura, tema in ((900, "escuro"), (900, "claro"), (700, "cafe")):
+            p = Pagina(largura=1440, master=True, local={"nexo.tema": tema})
+            try:
+                p.page.set_viewport_size({"width": 1440, "height": altura})
+                pg = p.abrir("/#/inicio", 2000)
+                nomes = pg.eval_on_selector_all("#nav a span", "l => l.map(x => x.textContent)")
+                esperado = ["Início", "Meu cadastro", "Meu plano", "Meus links", "Clientes", "Buscas", "Para enviar", "Conversas", "Tarefas", "WhatsApp e SDR", "Conectar canais", "Master", "Ajuda"]
+                self.assertEqual([n for n in nomes if n != "Rodízio"], esperado)
+                self.assertEqual(pg.eval_on_selector_all(".nav-grupo", "l => l.map(x => x.textContent)"), ["Minha conta", "Prospecção", "WhatsApp", "Administração"])
+                alturas = pg.evaluate("() => [...document.querySelectorAll('#nav a')].map(a => [a.getAttribute('href'), a.getBoundingClientRect().height])")
+                forte = dict(alturas)["#/crm"]
+                self.assertTrue(all(forte >= h + 8 for r, h in alturas if r != "#/crm"), alturas)
+                if os.environ.get("NEXO_FOTOS"):
+                    pg.screenshot(path=os.path.join(os.environ["NEXO_FOTOS"], f"menu-{tema}-{altura}.png"))
+                pg.click('#nav a[href="#/crm"]'); pg.wait_for_timeout(500)
+                self.assertEqual(pg.get_attribute('#nav a[href="#/crm"]', "aria-current"), "page")
+                pg.evaluate("document.querySelector('.side').scrollTop = 9999")
+                self.assertLessEqual(pg.evaluate("document.querySelector('.side-f').getBoundingClientRect().bottom"), altura + 1, "o rodapé do menu continua alcançável")
+                if os.environ.get("NEXO_FOTOS"):
+                    pg.screenshot(path=os.path.join(os.environ["NEXO_FOTOS"], f"menu-{tema}-{altura}-clientes.png"))
+                self.assertEqual(p.erros, [])
+            finally:
+                p.fechar()
+
+    def test_no_celular_clientes_vem_logo_depois_do_inicio_em_destaque(self):
+        for tema in ("escuro", "claro", "cafe"):
+            p = Pagina(largura=390, local={"nexo.tema": tema})
+            try:
+                p.page.set_viewport_size({"width": 390, "height": 844})
+                pg = p.abrir("/#/inicio", 2000)
+                rotas = pg.eval_on_selector_all("#bottom a", "xs => xs.map(x => x.getAttribute('href'))")
+                self.assertEqual(rotas[:6], ["#/inicio", "#/crm", "#/campanhas", "#/enviar", "#/conversas", "#/tarefas"])
+                self.assertEqual(sorted(rotas), sorted(pg.eval_on_selector_all("#nav a", "xs => xs.map(x => x.getAttribute('href'))")), "as mesmas abas nos dois menus")
+                self.assertIn("nav-forte", pg.get_attribute('#bottom a[href="#/crm"]', "class"))
+                for rota in ("#/crm", "#/enviar", "#/conversas"):
+                    pg.evaluate("r => { location.hash = r; }", rota); pg.wait_for_timeout(500)
+                    self.assertGreaterEqual(pg.evaluate("document.querySelector('#bottom a.nav-forte').getBoundingClientRect().left"), 0, f"Clientes à vista em {rota}")
+                self.assertLessEqual(pg.evaluate("document.documentElement.scrollWidth"), 390)
+                if os.environ.get("NEXO_FOTOS"):
+                    pg.screenshot(path=os.path.join(os.environ["NEXO_FOTOS"], f"menu-{tema}-390.png"))
+                self.assertEqual(p.erros, [])
+            finally:
+                p.fechar()
 
 
 class SessaoEncerrada(unittest.TestCase):
