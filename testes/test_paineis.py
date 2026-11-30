@@ -4139,6 +4139,36 @@ class MeuCadastro(unittest.TestCase):
         finally:
             p.fechar()
 
+    def test_pontuacao_sobrando_no_nome_nao_entra_na_mensagem(self):
+        """30/11/2026: o nome foi salvo como "NEXO ... Sistemas," e as mensagens saíam com "Sistemas,."."""
+        sem_apresentacao = "Olá, tudo bem? Vi o perfil de vocês. Posso mostrar?"
+        EMPRESAS_P[0]["campanhas"][0]["mensagem_pt"] = sem_apresentacao
+        for sobra in (",", " |", " - ", ";"):
+            CADASTRO["dados"] = {**{k: v for k, v in self.PRONTO.items() if k != "tipo_conta"}, "empresa_nome": "Oficina Alfa" + sobra, "nome_mensagem": "João,"}
+            p = Pagina()
+            try:
+                pg = p.abrir("/#/inicio", 1800)
+                self.assertIn("Suas mensagens se apresentam como João, da Oficina Alfa.", pg.inner_text(".cad-chamada"), sobra)
+                pg.evaluate("location.hash = '#/enviar'"); pg.wait_for_timeout(700)
+                self.assertEqual(pg.inner_text(".fila-msg").strip(), "Olá, tudo bem? Aqui é João, da Oficina Alfa. Vi o perfil de vocês. Posso mostrar?", sobra)
+                self.assertEqual(p.erros, [])
+            finally:
+                p.fechar()
+        p = Pagina()
+        try:
+            pg = p.abrir("/#/cadastro", 1800)
+            ponto = pg.evaluate("a => cadPessoalizar(a, { dono_nome: 'João Silva', dono_celular: '45999990000', empresa_nome: 'Alfa Ltda.,' }, 'Conta')", sem_apresentacao)
+            self.assertIn("da Alfa Ltda. Vi o perfil", ponto); self.assertNotIn("..", ponto)
+            troca = pg.evaluate("() => cadTrocarNome('Aqui é da Oficina Alfa, tudo bem?', { tipo_conta: 'empresa', empresa_nome: 'Oficina Alfa', empresa_anteriores: ['Oficina Alfa,'] }, 'Oficina Alfa')")
+            self.assertEqual(troca, "Aqui é da Oficina Alfa, tudo bem?", "a vírgula da frase não pode sumir")
+            pg.fill("#cad_empresa_nome", "Oficina Alfa,"); pg.click("#cadSalvar"); pg.wait_for_timeout(500)
+            if pg.is_visible("#modal.on"):
+                pg.click("#modal .modal-f .btn:not([data-fechar])"); pg.wait_for_timeout(700)
+            self.assertEqual(self.salvas(p)[-1]["p_dados"]["empresa_nome"], "Oficina Alfa")
+            self.assertEqual(self.salvas(p)[-1]["p_dados"]["nome_mensagem"], "João")
+        finally:
+            p.fechar()
+
     def test_texto_digitado_nunca_vira_html(self):
         CADASTRO["dados"] = {"tipo_conta": "empresa", "dono_nome": "<img src=x onerror=alert(1)>", "dono_celular": "45999990000", "empresa_nome": "<b>Alfa</b>"}
         p = Pagina()

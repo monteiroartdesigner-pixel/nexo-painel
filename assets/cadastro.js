@@ -23,6 +23,8 @@ const CAD_EMAILS = new Set(["dono_email", "email_comercial"]), CAD_FONES = new S
 const CAD_SO_EMPRESA = new Set(["empresa_nome", "tem_cnpj", "cnpj"]);
 
 const cadTxt = v => String(v ?? "").trim();
+// Nome de pessoa ou de empresa sem a pontuação que sobrou no fim: "Empresa X," saía "Empresa X,." nas mensagens (30/11/2026). O ponto fica ("Ltda.").
+const cadNome = v => cadTxt(v).replace(/[\s,;:|\/–—-]+$/, "");
 const cadPode = () => ["plataforma", "dono", "admin", "editor"].includes(S.papel);
 const cadErroCampo = (k, v) => !cadTxt(v) ? "" : CAD_EMAILS.has(k) && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cadTxt(v)) ? "Confira o e-mail: falta o @ ou o final (.com)."
   : CAD_FONES.has(k) && (String(v).replace(/\D/g, "").length < 10 || String(v).replace(/\D/g, "").length > 15) ? "Confira o número: use o DDD, por exemplo (45) 99999-0000." : "";
@@ -34,8 +36,8 @@ const cadCompleto = d => !!d && !cadFalta(d).length;
 // Troca de letra por letra (mantém o tamanho do texto, para achar o ponto certo no original).
 const cadSemAcento = s => Array.from(String(s || ""), c => c.normalize("NFD")[0].toLowerCase()).join("");
 function cadNomeCurto(d) {
-  let nome = cadTxt(d?.nome_mensagem);
-  const empresa = cadSemAcento(cadTxt(d?.empresa_nome)), onde = empresa ? cadSemAcento(nome).indexOf(empresa) : -1;
+  let nome = cadNome(d?.nome_mensagem);
+  const empresa = cadSemAcento(cadNome(d?.empresa_nome)), onde = empresa ? cadSemAcento(nome).indexOf(empresa) : -1;
   // "Ana, da Empresa X" neste campo sairia "Ana, da Empresa X, da Empresa X": fica só o que vem antes da empresa.
   if (onde >= 0) nome = nome.slice(0, onde).replace(/(?:[\s,|–-]|\s(?:da|do|de))+$/i, "").trim();
   return nome || cadTxt(d?.dono_nome).split(/\s+/)[0] || "";
@@ -57,8 +59,8 @@ function cadPessoalizar(msg, d, conta) {
   if (!texto || !nome || !cadCompleto(d)) return texto;
   const t = cadSemAcento(texto);
   if (t.length !== texto.length || cadTemPalavra(t, cadSemAcento(nome).split(/\s+/)[0])) return texto;
-  const empresa = d.tipo_conta === "pessoa" ? "" : cadTxt(d.empresa_nome);
-  const nomes = [empresa, conta].map(n => cadSemAcento(cadTxt(n))).filter(x => x.length >= 3);
+  const empresa = d.tipo_conta === "pessoa" ? "" : cadNome(d.empresa_nome);
+  const nomes = [empresa, conta].map(n => cadSemAcento(cadNome(n))).filter(x => x.length >= 3);
   const m = /(^|[^a-z0-9])aqui e (?:(da|do|a|o) )?/.exec(t);
   if (m) {
     const inicio = m.index + m[1].length, fim = m.index + m[0].length, resto = t.slice(fim);
@@ -69,7 +71,7 @@ function cadPessoalizar(msg, d, conta) {
   if (nomes.some(x => cadTemPalavra(t, x)) || /(^|[^a-z])(aqui quem fala|quem fala|somos|sou|me chamo|meu nome|falo d[ao]|falamos d[ao])($|[^a-z])/.test(t)) return texto;
   const oi = CAD_CUMPRIMENTO.exec(t);
   if (!oi || !/\p{Lu}/u.test(texto.charAt(oi[0].length))) return texto;
-  const quem = `Aqui é ${nome}${empresa ? `, ${cadArtigo(empresa)} ${empresa}` : ""}. `;
+  const quem = `Aqui é ${nome}${empresa ? `, ${cadArtigo(empresa)} ${empresa}` : ""}${empresa.endsWith(".") ? "" : "."} `;
   return texto.slice(0, oi[0].length) + quem + texto.slice(oi[0].length);
 }
 
@@ -79,7 +81,7 @@ function cadAssinar(corpo, d) {
   if (!texto || !cadCompleto(d)) return texto;
   const fone = cadTxt(d.dono_celular).replace(/\D/g, "");
   if (texto.replace(/\D/g, "").includes(fone)) return texto;
-  const empresa = d.tipo_conta === "pessoa" ? "" : cadTxt(d.empresa_nome);
+  const empresa = d.tipo_conta === "pessoa" ? "" : cadNome(d.empresa_nome);
   const ultima = cadSemAcento(texto.trim().split("\n").pop());
   return `${texto.trimEnd()}\n\n${[cadTxt(d.dono_nome), empresa && ultima !== cadSemAcento(empresa) ? empresa : "", cadTxt(d.dono_celular)].filter(Boolean).join("\n")}`;
 }
@@ -88,9 +90,9 @@ function cadAssinar(corpo, d) {
 // Só depois de salvar no Meu cadastro, só para empresa, e só o nome inteiro, como palavra.
 function cadTrocarNome(msg, d, conta) {
   let texto = String(msg || "");
-  const novo = cadTxt(d?.empresa_nome), n = cadSemAcento(novo);
+  const novo = cadNome(d?.empresa_nome), n = cadSemAcento(novo);
   if (!texto || !d?.tipo_conta || d.tipo_conta === "pessoa" || !novo) return texto;
-  const antigos = [conta, ...(Array.isArray(d.empresa_anteriores) ? d.empresa_anteriores : [])].map(cadTxt)
+  const antigos = [conta, ...(Array.isArray(d.empresa_anteriores) ? d.empresa_anteriores : [])].map(cadNome)
     .filter(a => a.length >= 4 && cadSemAcento(a) !== n).sort((a, b) => b.length - a.length);
   for (const antigo of antigos) {
     const t = cadSemAcento(texto), x = cadSemAcento(antigo);
@@ -109,7 +111,7 @@ const cadMensagem = (texto, idioma) => idioma === "en" ? String(texto || "") : c
 const cadCorpoEmail = texto => cadAssinar(texto, S.cadastro?.dados);
 
 // ---------------------------------------------------------------- Início
-function cadAssinaturaCurta(d) { return d.tipo_conta === "pessoa" ? cadNomeCurto(d) : `${cadNomeCurto(d)}, ${cadArtigo(d.empresa_nome)} ${cadTxt(d.empresa_nome)}`; }
+function cadAssinaturaCurta(d) { return d.tipo_conta === "pessoa" ? cadNomeCurto(d) : `${cadNomeCurto(d)}, ${cadArtigo(d.empresa_nome)} ${cadNome(d.empresa_nome)}`; }
 function cadCartaoInicio() {
   if (!S.cadastro) return "";   // banco sem a função (ou sem acesso): o Início fica como antes
   const d = S.cadastro.dados || {};
@@ -128,7 +130,7 @@ function cadExemplo(d) {
     const nova = cadPessoalizar(k.mensagem_pt, d, S.empresaNome);
     if (nova !== k.mensagem_pt) return { texto: nova, rotulo: `Uma mensagem pronta sua, para ${e.nome}` };
   }
-  const empresa = d.tipo_conta === "pessoa" ? "" : cadTxt(d.empresa_nome) || "sua empresa";
+  const empresa = d.tipo_conta === "pessoa" ? "" : cadNome(d.empresa_nome) || "sua empresa";
   return { texto: cadPessoalizar("Olá, tudo bem? Pesquisei a Loja Exemplo na internet e quis falar com vocês. Posso mostrar, sem compromisso?", { ...d, empresa_nome: empresa }, S.empresaNome), rotulo: "Exemplo" };
 }
 
@@ -208,7 +210,7 @@ async function cadastroTela(el) {
         const dobra = primeiro?.closest("details"); if (dobra) dobra.open = true;
         primeiro?.focus(); toast(`Confira: ${erros.map(([k]) => CAD_CAMPOS[k][0]).join(", ")}.`, true); return;
       }
-      const dados = Object.fromEntries([["tipo_conta", d.tipo_conta], ...visiveis.map(k => [k, cadTxt(d[k])]).filter(([, v]) => v)]);
+      const dados = Object.fromEntries([["tipo_conta", d.tipo_conta], ...visiveis.map(k => [k, (k === "empresa_nome" || k === "nome_mensagem" ? cadNome : cadTxt)(d[k])]).filter(([, v]) => v)]);
       const gravarCadastro = async () => {
         const botao = el.querySelector("#cadSalvar"); botao.disabled = true; botao.textContent = "Salvando…";
         try {
@@ -222,7 +224,7 @@ async function cadastroTela(el) {
         } catch (e) { botao.disabled = false; botao.textContent = "Salvar cadastro"; toast(msgErro(e), true); }
       };
       // Pré-save: se o nome da empresa vai mudar nas mensagens, mostra antes e depois e só grava com a confirmação.
-      const antes = S.cadastro.dados?.tipo_conta ? cadTxt(S.cadastro.dados.empresa_nome) : cadTxt(S.cadastro.empresa_conta);
+      const antes = S.cadastro.dados?.tipo_conta ? cadNome(S.cadastro.dados.empresa_nome) : cadNome(S.cadastro.empresa_conta);
       if (dados.tipo_conta === "empresa" && antes && cadSemAcento(antes) !== cadSemAcento(dados.empresa_nome)) {
         const exemplo = cadExemploDeTroca(antes, dados);
         confirmar("Confira antes de salvar", `O nome nas mensagens passa de <b>${esc(antes)}</b> para <b>${esc(dados.empresa_nome)}</b>, também nas que já estão prontas.</p>
