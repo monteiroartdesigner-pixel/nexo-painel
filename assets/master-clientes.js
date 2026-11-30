@@ -232,10 +232,12 @@ function mcFicha(id) {
     s.liberado ? "Liberado: tem todas as funções, sem limites, seja qual for o plano." : "",
     s.plano_pedido ? `Pediu o plano ${MC.planos.find(p => p.chave === s.plano_pedido)?.nome || s.plano_pedido} em ${mcData(s.pedido_em)}.` : ""].filter(Boolean);
   d.setAttribute("aria-label", `Ficha de ${c.nome}`); d.setAttribute("aria-hidden", "false");
+  // "Ver o painel deste cliente" fica no topo (30/11/2026): no canto de baixo o Ricardo não conseguia clicar.
   d.innerHTML = `<div class="drawer-h"><div class="grow"><h2>${esc(c.nome)}</h2>
         <div class="muted peq">${esc(`cliente desde ${mcData(c.criado_em)}`)}</div></div>
       <span class="badge ${sit.cor}">${esc(sit.texto)}</span><button type="button" class="btn sm icon" data-mc="fechar" aria-label="Fechar">✕</button></div>
     <div class="drawer-b">
+      ${excluido || !c.tem_vendas ? "" : `<div class="mc-ver">${botao("ver", `${ic("crm")}Ver o painel deste cliente`, "pri")}</div>`}
       ${avisos.map(a => `<div class="alert">${ic("alert")}<div>${esc(a)}</div></div>`).join("")}
       ${contato}
       <section><h3>Mensalidade</h3><div class="mc-bloco"><div class="mc-tres">
@@ -246,7 +248,7 @@ function mcFicha(id) {
       <section><h3>Pagamentos</h3>${faturas ? `<div class="table-wrap"><table class="mc-pag"><tbody>${faturas}</tbody></table></div>` : `<p class="muted peq">Nenhum pagamento ainda.</p>`}</section>
       <div class="row between mc-pe"><div class="row">
           ${excluido ? botao("restaurar", "Restaurar cliente", "pri") : `${semPlano ? "" : sit.chave === "bloqueado" ? botao("liberar", "Liberar cliente", "pri") : botao("bloquear", "Bloquear cliente", "danger")}${botao("excluir", "Excluir", "ghost")}`}</div>
-        ${excluido || !c.tem_vendas ? "" : botao("ver", "Ver o painel deste cliente")}</div>
+        </div>
     </div>`;
   d.classList.add("on"); $("#overlay").classList.add("on");
   const acoes = { fechar: () => { MC.aberto = null; fecharGaveta(); }, bloquear: () => mcBloquear(c), liberar: () => mcLiberar(c), pagamento: () => mcPagamento(c),

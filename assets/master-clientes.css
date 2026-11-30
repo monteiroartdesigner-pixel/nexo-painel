@@ -27,6 +27,7 @@
 .mc-pag td{padding:9px 12px}
 .mc-pag tbody tr{cursor:default}
 .mc-pe{margin-top:auto;padding-top:6px}
+.mc-ver{display:flex} .mc-ver .btn{flex:1;justify-content:center;min-height:44px}
 .mc-erro{color:var(--bad);margin:0;font-size:13px}
 .mc-erro:empty{display:none}
 .mc-opcoes{border:0;padding:0;margin:0;display:flex;gap:18px;flex-wrap:wrap}

@@ -1462,6 +1462,20 @@ class MasterDeClientes(unittest.TestCase):
     def enviar(self, pg, espera=800):
         pg.click("#mcForm [type=submit]"); pg.wait_for_timeout(espera)
 
+    def test_o_botao_ver_o_painel_fica_no_topo_da_ficha_sem_precisar_rolar(self):
+        MC_CLIENTES[:] = mc_exemplo()
+        for largura, altura in ((1366, 600), (390, 760)):
+            p, pg = self.abrir(largura)
+            try:
+                pg.set_viewport_size({"width": largura, "height": altura})
+                pg.evaluate("mcFicha('academia')"); pg.wait_for_timeout(500)
+                caixa = pg.locator('#drawer [data-mc="ver"]').bounding_box()
+                self.assertTrue(0 <= caixa["y"] and caixa["y"] + caixa["height"] < altura / 2, f"{largura}x{altura}: {caixa}")
+                self.assertEqual(pg.evaluate("""() => { const b = document.querySelector('#drawer [data-mc="ver"]'), r = b.getBoundingClientRect();
+                    return b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); }"""), True)
+            finally:
+                p.fechar()
+
     def test_lista_diz_a_situacao_de_cada_um(self):
         p, pg = self.abrir()
         try:
