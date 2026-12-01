@@ -142,6 +142,10 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,.btn:focus-visib
 @media (max-width:560px){.midia img,.midia video{width:46%}}
 .legenda{white-space:pre-wrap;font-size:13.5px;color:var(--muted);max-height:4.4em;overflow:hidden}
 .legenda.aberta{max-height:none;color:var(--fg)}
+.leg-edita{display:flex;flex-direction:column;gap:6px}
+.leg-edita textarea{width:100%;min-height:180px;resize:vertical;font:inherit;font-size:14px;line-height:1.5;padding:10px 12px;border-radius:10px;border:1px solid var(--line,#2a3a5c);background:var(--bg2,rgba(255,255,255,.04));color:var(--fg)}
+.leg-edita .conta{font-size:12px;color:var(--muted)}
+.leg-edita .conta.bad{color:var(--bad,#e2574c)}
 .acoes{display:flex;gap:8px;flex-wrap:wrap}
 
 /* leads e atividade */
@@ -299,6 +303,10 @@ const ERROS = {
   nivel_insuficiente: "Essa função pede um nível de autonomia maior. Mude o nível na aba Agente primeiro.",
   sensivel_exige_aprovacao: "Publicar, mandar mensagem e anúncio só saem sem aprovação no nível 4 (Autônomo).",
   nao_reagenda_neste_status: "Essa peça não pode mais mudar de data.",
+  nao_edita_neste_status: "Essa peça já saiu (ou foi recusada): a legenda não muda mais por aqui.",
+  story_nao_tem_legenda: "Story não tem legenda.",
+  legenda_longa: "A legenda passou de 2.200 caracteres, o limite do Instagram.",
+  hashtags_demais: "O Instagram aceita no máximo 30 hashtags.",
   nome_vazio: "O nome não pode ficar vazio.", texto_vazio: "Escreva as instruções antes de salvar.",
   nao_posta_neste_status: "Essa peça já foi publicada, está publicando ou foi recusada.",
   versao_nao_encontrada: "Essa versão não existe mais.",
@@ -571,7 +579,8 @@ function aprovar(el) {
           <div class="linha entre"><h3>${esc(c.pauta)}</h3><span class="pill ${cls}">${rot}</span></div>
           <div class="linha muted peq">${mkMarca(c.marca)}<span class="mono">${esc(c.formato)}</span><span>· ${quando(c.agendado_para)}</span><span>· ${c.origem === "ricardo" ? "feita com você" : "feita pelo agente"}</span></div>
           ${c.motivo ? `<div class="peq warn">${esc(c.motivo)}</div>` : ""}
-          ${c.legenda ? `<div class="legenda" data-leg>${esc(c.legenda)}</div><button class="btn peq" type="button" data-abrir style="align-self:flex-start;padding:4px 10px">Ver legenda inteira</button>` : ""}
+          ${c.legenda ? `<div class="legenda" data-leg>${esc(c.legenda)}</div>` : ""}
+          <div class="linha" style="gap:6px">${c.legenda ? `<button class="btn peq" type="button" data-abrir style="padding:4px 10px">Ver legenda inteira</button>` : ""}${editavel && c.formato !== "story" && podeEditar() ? `<button class="btn peq" type="button" data-editleg style="padding:4px 10px">${c.legenda ? "Editar legenda" : "Escrever legenda"}</button>` : ""}</div>
           ${urlSegura(c.permalink) ? `<a href="${hrefSeguro(c.permalink)}" target="_blank" rel="noopener">Ver no Instagram</a>` : ""}
           ${editavel ? `
           <div class="linha"><label class="campo" style="flex:1 1 220px">Data e hora (Brasília)<input type="datetime-local" data-quando value="${paraInput(c.agendado_para)}" ${podeEditar() ? "" : "disabled"}></label></div>
@@ -586,7 +595,36 @@ function aprovar(el) {
   }
   el.innerHTML = html;
   ligarAbas();
-  $$("[data-abrir]", el).forEach(b => b.onclick = () => { const l = b.previousElementSibling; l.classList.toggle("aberta"); b.textContent = l.classList.contains("aberta") ? "Fechar legenda" : "Ver legenda inteira"; });
+  $$("[data-abrir]", el).forEach(b => b.onclick = () => { const l = $("[data-leg]", b.closest("article")); l.classList.toggle("aberta"); b.textContent = l.classList.contains("aberta") ? "Fechar legenda" : "Ver legenda inteira"; });
+  // Editar a legenda antes de sair (Ricardo, 01/12/2026). Salva pelo nexo_editar_legenda; na hora de publicar,
+  // o checador de fatos confere de novo (número, preço ou link fora dos fatos aprovados voltam para Aprovar).
+  $$("[data-editleg]", el).forEach(b => b.onclick = () => {
+    const art = b.closest("article"), id = art.dataset.id, c = st.conteudos.find(x => x.id === id) || {};
+    if ($(".leg-edita", art)) return;
+    const caixa = document.createElement("div");
+    caixa.className = "leg-edita";
+    caixa.innerHTML = `<label class="campo">Legenda<textarea maxlength="2200" aria-label="Legenda">${esc(c.legenda || "")}</textarea></label>
+      <span class="conta" aria-live="polite"></span>
+      <span class="peq muted">Na hora de publicar, o checador de fatos confere de novo: número, preço ou link fora dos fatos aprovados fazem a peça voltar para Aprovar.</span>
+      <div class="acoes"><button class="btn sim" type="button" data-salvarleg>Salvar legenda</button><button class="btn" type="button" data-cancelaleg>Cancelar</button></div>`;
+    const leg = $("[data-leg]", art), botoes = b.parentElement;
+    botoes.after(caixa);
+    if (leg) leg.hidden = true;
+    botoes.hidden = true;
+    const ta = $("textarea", caixa), conta = $(".conta", caixa);
+    const contar = () => {
+      const n = ta.value.length, tags = (ta.value.match(/#[\p{L}\p{N}_]+/gu) || []).length;
+      conta.textContent = `${n.toLocaleString("pt-BR")} de 2.200 caracteres · ${tags} hashtag${tags === 1 ? "" : "s"}`;
+      conta.classList.toggle("bad", tags > 30);
+    };
+    ta.oninput = contar; contar(); ta.focus();
+    $("[data-cancelaleg]", caixa).onclick = () => { caixa.hidden = true; caixa.replaceWith(); if (leg) leg.hidden = false; botoes.hidden = false; };
+    $("[data-salvarleg]", caixa).onclick = async ev => {
+      const btn = ev.currentTarget; btn.disabled = true;
+      try { await rpc("nexo_editar_legenda", { p_conteudo: id, p_legenda: ta.value }); aviso("Legenda salva."); await carregar(); }
+      catch (e) { btn.disabled = false; aviso(msgErro(e), true); }
+    };
+  });
   $$("article[data-id]", el).forEach(art => {
     const id = art.dataset.id, q = $("[data-quando]", art);
     $$("[data-dec]", art).forEach(b => b.onclick = async () => {
