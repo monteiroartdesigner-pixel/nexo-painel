@@ -2310,9 +2310,68 @@ class Retorno(unittest.TestCase):
             self.assertIsNotNone(card)
             self.assertIn("retorno", card.get_attribute("class"))
             self.assertIn("bad", card.get_attribute("class"), "retorno atrasado fica vermelho")
-            self.assertIn("Retorno atrasado", card.inner_text())
+            self.assertIn("retorno atrasado", card.inner_text().lower())   # a faixa aparece em maiúsculas
             self.assertEqual(p.erros, [])
         finally:
+            p.fechar()
+
+    @staticmethod
+    def dia(n):
+        agora = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=-3)))
+        return (agora + datetime.timedelta(days=n)).date().isoformat()
+
+    def tarefa_retorno(self, dias, texto="Retorno pedido pelo lead: depois do dia 10"):
+        TAREFAS.append({"id": "t1", "titulo": texto, "vence_em": self.dia(dias), "feita": False,
+                        "empresa": "e1", "empresa_nome": "Clínica Teste", "empresa_status": "qualificado"})
+
+    def test_no_dia_pisca_mesmo_com_movimento_reduzido(self):
+        """No dia combinado o card sobe, ganha o selo FALAR HOJE e pisca; o brilho não depende de animação de movimento."""
+        self.tarefa_retorno(0)
+        EMPRESAS_P.insert(0, {"id": "e9", "nome": "Lead Normal", "status": "qualificado", "pontuacao": 90, "cidade": "Curitiba", "estado": "PR",
+                              "pais": "BR", "segmento": "loja", "whatsapp": "5541999991111", "campanhas": [{"id": "c1", "nome": "Sites", "prioridade": "alta"}]})
+        p = Pagina()
+        try:
+            p.page.emulate_media(reduced_motion="reduce")
+            pg = p.abrir("/#/crm", 1800)
+            card = pg.query_selector('.kc[data-id="e1"]')
+            self.assertIn("retorno", card.get_attribute("class"))
+            self.assertIn("warn", card.get_attribute("class"))
+            self.assertIn("FALAR HOJE", card.inner_text())
+            self.assertEqual(card.evaluate("e => getComputedStyle(e).animationName"), "ret-pulso", "com 'reduzir movimento' ligado o brilho continua")
+            primeiro = pg.query_selector('[data-col="qualificado"] .kc')
+            self.assertEqual(primeiro.get_attribute("data-id"), "e1", "o retorno do dia sobe ao topo da coluna")
+            pg.goto(BASE + "/#/inicio"); pg.wait_for_timeout(1200)
+            selo = pg.query_selector('.card .li .badge.pisca')
+            self.assertIsNotNone(selo, "Foco de hoje mostra o selo piscando")
+            self.assertEqual(selo.inner_text().strip(), "FALAR HOJE")
+            self.assertEqual(selo.evaluate("e => getComputedStyle(e).animationName"), "ret-brilho")
+            self.assertEqual(p.erros, [])
+        finally:
+            EMPRESAS_P.pop(0)
+            p.fechar()
+
+    def test_antes_do_dia_fica_quieto(self):
+        """Retorno marcado para daqui a dias: só uma etiqueta discreta, sem destaque, sem piscar e sem subir ao topo."""
+        self.tarefa_retorno(9)
+        EMPRESAS_P.insert(0, {"id": "e9", "nome": "Lead Normal", "status": "qualificado", "pontuacao": 90, "cidade": "Curitiba", "estado": "PR",
+                              "pais": "BR", "segmento": "loja", "whatsapp": "5541999991111", "campanhas": [{"id": "c1", "nome": "Sites", "prioridade": "alta"}]})
+        p = Pagina()
+        try:
+            pg = p.abrir("/#/crm", 1800)
+            card = pg.query_selector('.kc[data-id="e1"]')
+            self.assertNotIn("retorno", card.get_attribute("class").split())
+            self.assertIsNone(card.query_selector(".ret-faixa"))
+            self.assertEqual(card.evaluate("e => getComputedStyle(e).animationName"), "none")
+            etiqueta = card.query_selector(".ret-tag")
+            self.assertIsNotNone(etiqueta)
+            self.assertRegex(etiqueta.inner_text(), r"Retorno \d\d/\d\d")
+            primeiro = pg.query_selector('[data-col="qualificado"] .kc')
+            self.assertEqual(primeiro.get_attribute("data-id"), "e9", "retorno de data futura não passa na frente de quem precisa de ação")
+            pg.goto(BASE + "/#/inicio"); pg.wait_for_timeout(1200)
+            self.assertIsNone(pg.query_selector(".badge.pisca"), "Foco de hoje não mostra retorno de outro dia")
+            self.assertEqual(p.erros, [])
+        finally:
+            EMPRESAS_P.pop(0)
             p.fechar()
 
     def test_ficha_marca_retorno_com_data(self):

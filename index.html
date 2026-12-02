@@ -312,7 +312,7 @@ tbody tr{cursor:pointer;transition:background var(--t)} tbody tr:hover{backgroun
   .hide-m{display:none!important}
 }
 </style>
-<link rel="stylesheet" href="assets/visual.css?v=20261128c">
+<link rel="stylesheet" href="assets/visual.css?v=20261202a">
 <link rel="stylesheet" href="assets/suporte.css?v=20261119a">
 <link rel="stylesheet" href="assets/vendas-equipe.css?v=20261123a">
 <link rel="stylesheet" href="assets/master-clientes.css?v=20261130c">
@@ -622,7 +622,10 @@ const tarefaDe = e => S.tarefas.filter(t => !t.feita && t.empresa === e.id).sort
 const RETORNO = "Retorno pedido pelo lead";
 const retornoDe = e => S.tarefas.filter(t => !t.feita && t.empresa === e.id && String(t.titulo || "").startsWith(RETORNO)).sort((a, b) => a.vence_em < b.vence_em ? -1 : 1)[0];
 const tomRetorno = r => r.vence_em < hoje() ? "bad" : r.vence_em === hoje() ? "warn" : "info";
-const rotRetorno = r => r.vence_em < hoje() ? `Retorno atrasado · ${dataBR(r.vence_em).slice(0, 5)}` : r.vence_em === hoje() ? "Retornar hoje" : `Retornar ${dataBR(r.vence_em).slice(0, 5)}`;
+// Até o dia combinado o retorno fica quieto (só uma etiqueta); no dia e depois dele vira alerta: sobe ao topo e pisca (02/12/2026).
+const retornoVale = r => !!r && r.vence_em <= hoje();
+const rotRetorno = r => r.vence_em < hoje() ? `Retorno atrasado · ${dataBR(r.vence_em).slice(0, 5)}` : r.vence_em === hoje() ? "FALAR HOJE" : `Retorno ${dataBR(r.vence_em).slice(0, 5)}`;
+const ehRetorno = t => String(t.titulo || "").startsWith(RETORNO);
 // Classificação flexível: a equipe ficou em dúvida e perguntou antes de escrever a mensagem.
 const duvidaDe = e => { const c = e.classificacao || (e.dados && e.dados.classificacao); return c && c.pergunta && !c.resposta ? c : null; };
 function proximoPasso(e) {
@@ -664,7 +667,7 @@ function vInicio(el) {
       <a class="btn pri" href="#/campanhas">Ir para Buscas</a></div></div>` : ""}
     <div class="grid g-2">
       <div class="card"><div class="card-h"><h2>Foco de hoje</h2><span class="badge ${atrasadas.length ? "bad" : deHoje.length ? "warn" : "ok"}">${pl(atrasadas.length, "atrasada", "atrasadas")} · ${deHoje.length} para hoje</span></div>
-        <div class="list">${[...atrasadas, ...deHoje].slice(0, 6).map(t => `<div class="li" data-emp="${t.empresa}"><div class="av">${iniciais(t.empresa_nome)}</div><div class="grow"><div style="font-weight:600">${esc(t.titulo)}</div><div class="peq muted">${esc(t.empresa_nome)}</div></div><span class="badge ${t.vence_em < h ? "bad" : "warn"}">${t.vence_em < h ? "atrasada · " + dataBR(t.vence_em) : "hoje"}</span></div>`).join("")
+        <div class="list">${[...atrasadas, ...deHoje].sort((a, b) => ehRetorno(b) - ehRetorno(a)).slice(0, 6).map(t => `<div class="li" data-emp="${t.empresa}"><div class="av">${iniciais(t.empresa_nome)}</div><div class="grow"><div style="font-weight:600">${esc(t.titulo)}</div><div class="peq muted">${esc(t.empresa_nome)}</div></div><span class="badge ${t.vence_em < h ? "bad" : "warn"}${ehRetorno(t) ? " pisca" : ""}">${t.vence_em < h ? "atrasada · " + dataBR(t.vence_em) : ehRetorno(t) ? "FALAR HOJE" : "hoje"}</span></div>`).join("")
           || (S.faltaCrm ? `<div class="alert warn">${ic("alert")}<div>As tarefas aparecem depois da atualização do banco (migração do CRM).</div></div>`
             : `<div class="empty" style="padding:18px"><div class="peq">Nenhuma tarefa vencendo. Ao registrar uma abordagem, crie o follow-up.</div></div>`)}</div>
         ${duvidas.length ? `<h3 style="margin:16px 0 6px">Dúvidas da equipe para você</h3><div class="list">${duvidas.map(e => `<div class="li" data-emp="${e.id}"><div class="av">${iniciais(e.nome)}</div><div class="grow"><div style="font-weight:600">${esc(e.nome)}</div><div class="peq muted">${esc(duvidaDe(e).pergunta)}</div></div><span class="badge warn">responder</span></div>`).join("")}</div>` : ""}
@@ -750,9 +753,10 @@ function corpoCrm() {
   S.crm.vista === "kanban" ? kanban(el, l) : tabela(el, l);
 }
 function cardLead(e) {
-  const t = tarefaDe(e), p = melhorPrio(e), rt = retornoDe(e);
-  return `<div class="kc${rt ? " retorno " + tomRetorno(rt) : ""}${typeof cvDoLead === "function" && cvDoLead(e)?.nao_lida_humano ? " aguardando" : ""}" draggable="true" data-id="${e.id}" tabindex="0">
-    ${rt ? `<div class="ret-faixa" title="${esc(rt.titulo)} · ${dataBR(rt.vence_em)}">${ic("cal")}<b>${esc(rotRetorno(rt))}</b></div>` : ""}
+  const t = tarefaDe(e), p = melhorPrio(e), rt = retornoDe(e), alerta = retornoVale(rt);
+  return `<div class="kc${alerta ? " retorno " + tomRetorno(rt) : ""}${typeof cvDoLead === "function" && cvDoLead(e)?.nao_lida_humano ? " aguardando" : ""}" draggable="true" data-id="${e.id}" tabindex="0">
+    ${alerta ? `<div class="ret-faixa" title="${esc(rt.titulo)} · ${dataBR(rt.vence_em)}">${ic("cal")}<b>${esc(rotRetorno(rt))}</b></div>` : ""}
+    ${rt && !alerta ? `<div class="meta"><span class="badge ret-tag" title="${esc(rt.titulo)}">${ic("cal")}${esc(rotRetorno(rt))}</span></div>` : ""}
     <div class="row between" style="flex-wrap:nowrap;align-items:flex-start"><span class="nm">${esc(e.nome)}</span><span class="score ${scoreCls(e.pontuacao)}">${e.pontuacao ?? "–"}</span></div>
     <div class="meta">${esc([e.segmento, e.cidade].filter(Boolean).join(" · "))}</div>
     <div class="meta">${typeof rodSelo === "function" ? rodSelo(e) : ""}${typeof cvBadge === "function" ? cvBadge(e) : ""}${p ? `<span class="badge ${PRIO[p][1]}">${PRIO[p][0]}</span>` : ""}${e.whatsapp ? ic("wa") : ""}${e.email ? ic("mail") : ""}${e.instagram ? ic("ig") : ""}${e._dup ? `<span class="badge warn" title="Parecida com: ${esc(e._dup.join(", "))}">possível duplicado</span>` : ""}${duvidaDe(e) ? `<span class="badge warn" title="${esc(duvidaDe(e).pergunta)}">dúvida para você</span>` : ""}</div>
@@ -763,7 +767,7 @@ function cardLead(e) {
 function kanban(el, l) {
   const cols = [...FUNIL, "perdido"];
   // Quem pediu retorno sobe para o topo da coluna (o mais urgente primeiro); o resto mantém a ordem.
-  const urg = e => retornoDe(e)?.vence_em || "9999";
+  const urg = e => { const r = retornoDe(e); return retornoVale(r) ? r.vence_em : "9999"; };   // só o retorno que já venceu sobe
   el.innerHTML = `<div class="kanban">${cols.map(s => { const itens = l.filter(e => s === "perdido" ? ["perdido", "nao_contatar"].includes(e.status) : e.status === s).map((e, i) => [e, i]).sort((a, b) => urg(a[0]) < urg(b[0]) ? -1 : urg(a[0]) > urg(b[0]) ? 1 : a[1] - b[1]).map(x => x[0]); return `
     <section class="col" data-col="${s}" aria-label="${ST[s][0]}"><div class="col-h"><span class="dot" style="color:${{ cliente: "var(--ok)", perdido: "var(--bad)", proposta: "var(--warn)", respondeu: "var(--warn)", quente: "var(--bad)" }[s] || "var(--primary)"}"></span>${ST[s][0]}<span class="n">${itens.length}</span></div>
       <div class="col-b">${itens.map(cardLead).join("") || `<div class="muted peq" style="text-align:center;padding:14px 6px">Arraste um lead para cá</div>`}</div></section>`; }).join("")}</div>`;

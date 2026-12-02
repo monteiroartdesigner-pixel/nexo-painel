@@ -173,8 +173,16 @@
 .ret-faixa svg{width:14px;height:14px;color:var(--rt);flex:0 0 auto}
 .ret-faixa b{font-weight:700}
 .ret-faixa span{margin-left:auto;font-size:11px;color:var(--text-2);white-space:nowrap}
-@media (prefers-reduced-motion:no-preference){.kc.retorno.bad,.kc.retorno.warn{animation:ret-pulso 2.4s ease-in-out infinite}}
-@keyframes ret-pulso{50%{box-shadow:0 0 0 5px color-mix(in srgb,var(--rt) 22%,transparent)}}
+/* O brilho só muda cor e sombra, nada se mexe de lugar: por isso roda também com "reduzir movimento" ligado no computador (02/12/2026).
+   O index.html desliga toda animação nesse modo com "*{animation:none!important}"; o !important abaixo, mais específico, abre essa exceção. */
+.kc.retorno.bad,.kc.retorno.warn{animation:ret-pulso 2.4s ease-in-out infinite!important}
+@keyframes ret-pulso{50%{box-shadow:0 0 0 7px color-mix(in srgb,var(--rt) 42%,transparent)}}
+.kc.retorno.bad .ret-faixa,.kc.retorno.warn .ret-faixa{background:color-mix(in srgb,var(--rt) 38%,transparent);
+  font-weight:800;letter-spacing:.05em;text-transform:uppercase}
+.badge.pisca{animation:ret-brilho 1.6s ease-in-out infinite!important}
+@keyframes ret-brilho{50%{opacity:.5}}
+.ret-tag{background:var(--surface-2);color:var(--text-2);border:1px solid var(--border,transparent)}
+.ret-tag svg{width:12px;height:12px}
 [data-tema="cafe"] .kc.retorno{background:#fff!important}
 
 /* ---------------------------------------------------------------- plano: função fora do plano e faixa de aviso (assets/plano.js) */
