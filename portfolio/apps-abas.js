@@ -26,9 +26,9 @@
     const txt = el("div", "abas-texto");
     txt.appendChild(el("h3", "", p.nome));
     txt.appendChild(el("p", "projeto-tipo", p.tipo));
-    const acao = el("a", "botao", p.link ? "Acessar o app" : "Pedir acesso pelo WhatsApp");
+    const acao = el("a", "botao", p.link ? (p.linkTexto || "Acessar o app") : "Pedir acesso pelo WhatsApp");
     acao.href = p.link || linkZap(p); acao.target = "_blank"; acao.rel = "noopener";
-    if (p.link) acao.setAttribute("aria-label", `Acessar o ${p.nome} (abre em outra aba)`);
+    if (p.link) acao.setAttribute("aria-label", p.linkTexto ? `${p.linkTexto}: ${p.nome} (abre em outra aba)` : `Acessar o ${p.nome} (abre em outra aba)`);
     txt.appendChild(acao);
     q.append(capa, txt);
     quadros.appendChild(q);

@@ -50,9 +50,9 @@
     p.itens.slice(0, 3).forEach((item) => lista.appendChild(el("li", "", item)));
     texto.appendChild(lista);
     if (p.link) {
-      const abrir = el("a", "botao botao--linha projeto-abrir", `Abrir o ${p.nome}`);
+      const abrir = el("a", "botao botao--linha projeto-abrir", p.linkTexto || `Abrir o ${p.nome}`);
       abrir.href = p.link; abrir.target = "_blank"; abrir.rel = "noopener";
-      abrir.setAttribute("aria-label", `Abrir o ${p.nome} (abre em outra aba)`);
+      abrir.setAttribute("aria-label", p.linkTexto ? `${p.linkTexto}: ${p.nome} (abre em outra aba)` : `Abrir o ${p.nome} (abre em outra aba)`);
       texto.appendChild(abrir);
     }
 

@@ -13,6 +13,7 @@
  *      Deixe só os três mais recentes com destaque; quando entrar um novo, tire o destaque do mais antigo.
  *      selo   = o que o projeto é ou em que pé está ("Protótipo", "Proposta", "Produto próprio · no ar").
  *      quando = mês em que ficou pronto ou foi lançado ("nov/2026"). Só preencha se souber.
+ *   6. linkTexto (opcional) = texto do botão do link quando não é um app, por exemplo "Ver o site no ar".
  *
  * Regras (as mesmas do resto da NEXO):
  *   - Só entra o que aparece no vídeo. Nada de funcionalidade, número ou cliente inventado.
@@ -21,7 +22,7 @@
  *   - Projeto de cliente só entra com a autorização dele.
  */
 window.PROJETOS = {
-  atualizado: "2026-11-27",
+  atualizado: "2026-12-02",
   lista: [
     {
       id: "nexo-prospect",
@@ -100,30 +101,34 @@ window.PROJETOS = {
       tipo: "Loja online de bikes de grau, com oficina, em Toledo, no Paraná.",
       selo: "Loja online",
       formato: "vertical",
-      videos: [{ arquivo: "scariot", descricao: "Vídeo: loja online da Scariot Bike" }],
+      videos: [{ arquivo: "scariot-loja", descricao: "Vídeo: a loja online da Scariot Bike, tela por tela" }],
       itens: [
-        "Abertura em vídeo e catálogo com busca, filtro por marca e opção de cor.",
-        "Preço no Pix e parcelado em cada produto.",
-        "Carrinho com frete calculado pelo CEP e cupom de desconto.",
-        "Painel do lojista para mudar preço, parcelas, estoque e cadastrar produto.",
+        "Catálogo por tópicos: bikes, quadros, peças e acessórios.",
+        "Frete calculado pelo CEP e pelo peso do produto, com pagamento no Pix ou em 12 vezes.",
+        "Monte sua bike em 10 etapas, com o valor somando na hora.",
+        "Oficina agendada pelo site, com o resumo pronto no WhatsApp.",
+        "Painel do lojista para pedidos, produtos, peças e cupons.",
       ],
       serve: "lojas que vendem pelo Instagram e respondem preço e modelo um a um.",
     },
     {
       id: "fornari",
       nome: "Fornari Uniformes",
-      tipo: "Proposta de site com catálogo para uma confecção de uniformes profissionais.",
-      selo: "Proposta",
-      formato: "horizontal",
-      videos: [{ arquivo: "fornari", descricao: "Vídeo: proposta de site da Fornari Uniformes" }],
+      tipo: "Site com catálogo de uma confecção de uniformes profissionais de Toledo, no Paraná.",
+      selo: "Site no ar",
+      quando: "no ar desde nov/2026",
+      formato: "vertical",
+      videos: [{ arquivo: "fornari-site", descricao: "Vídeo: o site novo da Fornari Uniformes no celular" }],
       itens: [
-        "Catálogo de 201 modelos organizado em 8 linhas, com filtro.",
-        "Página própria da linha esportiva, com simulador de uniforme.",
-        "Pedido de orçamento que abre o WhatsApp com a mensagem pronta.",
-        "Rodízio dos pedidos entre as vendedoras.",
-        "Tela para a equipe trocar fotos, nomes e incluir modelos.",
+        "Catálogo de 201 modelos, com uma lupa que acha pelo nome.",
+        "A foto de cada modelo abre grande, com o botão de pedir orçamento.",
+        "O orçamento vai direto para o WhatsApp da vendedora.",
+        "Agro e linha esportiva com páginas próprias.",
+        "No painel, a equipe troca fotos, textos, capas e o filme da abertura.",
       ],
       serve: "empresas com catálogo grande e equipe de vendas: confecções, gráficas, distribuidoras, imobiliárias.",
+      link: "https://fornariuniformes.com.br/",
+      linkTexto: "Ver o site no ar",
     },
     {
       id: "nexo-resenha",
