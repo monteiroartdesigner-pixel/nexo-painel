@@ -89,7 +89,7 @@ p { margin: 0 0 1em; color: var(--texto-suave); text-wrap: pretty; }
     linear-gradient(to bottom, transparent 70%, var(--fundo) 100%);
 }
 .momento {
-  position: absolute; inset: auto var(--gutter) 12vh; max-width: 640px;
+  position: absolute; inset: auto var(--gutter) max(12vh, 104px); max-width: 640px;
   opacity: 0; transform: translateY(24px); filter: blur(6px);
   transition: opacity .7s var(--ease), transform .9s var(--ease), filter .7s var(--ease);
   pointer-events: none;
@@ -98,7 +98,7 @@ p { margin: 0 0 1em; color: var(--texto-suave); text-wrap: pretty; }
 .momento--direita { left: auto; right: var(--gutter); }
 .momento--centro { left: 50%; right: auto; transform: translate(-50%, 24px); text-align: center; width: min(640px, calc(100% - 2 * var(--gutter))); }
 .momento--centro.ativo { transform: translate(-50%, 0); }
-.titulo-abertura { margin-bottom: .3em; }
+.titulo-abertura { margin-bottom: .3em; font-size: clamp(30px, min(4.6vw, 7.2vh), 68px); }
 .apoio { font-size: clamp(16px, 1.3vw, 20px); margin: 0; }
 .destaque { font-family: var(--fonte-titulo); font-size: clamp(24px, 2.8vw, 42px); line-height: 1.3; color: var(--texto); margin: 0 0 .6em; }
 .destaque:last-child { margin: 0; }
@@ -234,7 +234,7 @@ p { margin: 0 0 1em; color: var(--texto-suave); text-wrap: pretty; }
 .ficha > div:first-child { border-left: 0; }
 .ficha dt { font-family: var(--fonte-titulo); font-weight: 600; font-size: clamp(20px, 1.7vw, 26px); color: var(--texto); line-height: 1.15; }
 .ficha dd { margin: 6px 0 0; font-size: 13.5px; line-height: 1.45; color: var(--texto-suave); }
-@media (max-height: 820px) and (min-width: 861px) { .momento--ficha { display: none; } }
+@media (max-height: 860px) and (min-width: 861px) { .momento--ficha { display: none; } }
 
 /* Avisos que chegam quando a loja acende */
 .momento--avisos { inset: 24vh var(--gutter) auto auto; width: 320px; max-width: none; filter: none; transform: none; }
