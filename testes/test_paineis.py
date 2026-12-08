@@ -313,6 +313,8 @@ def rpc_falso(nome, args, com_onca=True, master=False):
         return LEADS
     if nome == "nexo_prospect_empresas":
         return EMPRESAS_P
+    if nome == "nexo_prospect_excluir_empresa":
+        return {"ok": True}
     if nome == "nexo_prospect_campanhas":
         return [{"id": "c1", "nome": "Sites", "servico": "Sites", "status": "ativa", "modo": "manual", "idioma": "pt", "paises": ["BR"],
                  "empresas": 1, "prioritarias": 1, "buscas_7d": 0, "fontes": ["busca_web"]}]
@@ -2395,6 +2397,77 @@ class Retorno(unittest.TestCase):
             self.assertEqual(p.erros, [])
         finally:
             p.fechar()
+
+
+class ExcluirContato(unittest.TestCase):
+    """O xizinho de excluir contato, em Clientes e em Para enviar (08/12/2026)."""
+
+    @staticmethod
+    def extra(**x):
+        return {"id": "e7", "nome": "Padaria Teste", "status": "qualificado", "pontuacao": 50, "cidade": "Toledo", "estado": "PR", "pais": "BR",
+                "segmento": "padaria", "whatsapp": "5541999992222",
+                "campanhas": [{"id": "c1", "nome": "Sites", "prioridade": "media", "mensagem_pt": "Olá, equipe Padaria Teste, tudo bem?"}], **x}
+
+    def test_xizinho_pede_confirmacao_e_exclui(self):
+        EMPRESAS_P.append(self.extra())
+        p = Pagina()
+        try:
+            pg = p.abrir("/#/crm", 1800)
+            x = pg.query_selector('.kc[data-id="e7"] .kc-x')
+            self.assertIsNotNone(x, "o card tem o xizinho")
+            x.click(); pg.wait_for_timeout(300)
+            self.assertIn("Excluir contato?", pg.inner_text("#modal"))
+            self.assertIn("Padaria Teste", pg.inner_text("#modal"))
+            self.assertIn("Não contatar", pg.inner_text("#modal"), "avisa que o robô pode achar de novo")
+            self.assertNotIn("nexo_prospect_excluir_empresa", p.chamadas, "só pergunta; ainda não apagou")
+            self.assertIsNone(pg.query_selector("#drawer.on"), "o xizinho não abre a ficha")
+            pg.click("#mOk"); pg.wait_for_timeout(800)
+            self.assertEqual([a for n, a in p.args if n == "nexo_prospect_excluir_empresa"], [{"p_empresa": "e7"}])
+            self.assertIsNone(pg.query_selector('.kc[data-id="e7"]'), "o card some")
+            self.assertIsNotNone(pg.query_selector('.kc[data-id="e1"]'), "os outros ficam")
+            self.assertEqual(p.erros, [])
+        finally:
+            EMPRESAS_P.pop(); p.fechar()
+
+    def test_cancelar_nao_apaga(self):
+        EMPRESAS_P.append(self.extra())
+        p = Pagina()
+        try:
+            pg = p.abrir("/#/crm", 1800)
+            pg.click('.kc[data-id="e7"] .kc-x'); pg.wait_for_timeout(300)
+            pg.click("#modal [data-fechar]"); pg.wait_for_timeout(300)
+            self.assertNotIn("nexo_prospect_excluir_empresa", p.chamadas)
+            self.assertIsNotNone(pg.query_selector('.kc[data-id="e7"]'))
+            self.assertEqual(p.erros, [])
+        finally:
+            EMPRESAS_P.pop(); p.fechar()
+
+    def test_nao_contatar_nao_tem_xizinho(self):
+        EMPRESAS_P.append(self.extra(id="e6", nome="Pediu Para Parar", status="nao_contatar"))
+        p = Pagina()
+        try:
+            pg = p.abrir("/#/crm", 1800)
+            self.assertIsNotNone(pg.query_selector('.kc[data-id="e6"]'))
+            self.assertIsNone(pg.query_selector('.kc[data-id="e6"] .kc-x'), "quem pediu para parar fica protegido")
+            self.assertIsNotNone(pg.query_selector('.kc[data-id="e1"] .kc-x'))
+            self.assertEqual(p.erros, [])
+        finally:
+            EMPRESAS_P.pop(); p.fechar()
+
+    def test_xizinho_em_para_enviar(self):
+        EMPRESAS_P.append(self.extra())
+        p = Pagina()
+        try:
+            pg = p.abrir("/#/enviar", 1800)
+            x = pg.query_selector('.fila-card[data-fila="e7"] .kc-x')
+            self.assertIsNotNone(x)
+            x.click(); pg.wait_for_timeout(300)
+            pg.click("#mOk"); pg.wait_for_timeout(800)
+            self.assertEqual([a for n, a in p.args if n == "nexo_prospect_excluir_empresa"], [{"p_empresa": "e7"}])
+            self.assertIsNone(pg.query_selector('.fila-card[data-fila="e7"]'))
+            self.assertEqual(p.erros, [])
+        finally:
+            EMPRESAS_P.pop(); p.fechar()
 
 
 class PlanoDaEmpresa(unittest.TestCase):

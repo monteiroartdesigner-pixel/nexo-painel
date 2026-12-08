@@ -33,7 +33,7 @@ function filaCartao(e, i) {
   return `<article class="card fila-card${i === 0 ? " fila-primeira" : ""}" data-fila="${esc(e.id)}">
     <div class="fila-topo"><div class="grow"><h2>${esc(e.nome)}</h2>
       <div class="peq muted">${esc([e.segmento, e.cidade].filter(Boolean).join(" · "))}</div></div>
-      ${e.pontuacao != null ? `<span class="badge${e.pontuacao >= 70 ? " ok" : ""}" title="Nota da análise">${esc(e.pontuacao)}</span>` : ""}</div>
+      ${e.pontuacao != null ? `<span class="badge${e.pontuacao >= 70 ? " ok" : ""}" title="Nota da análise">${esc(e.pontuacao)}</span>` : ""}${xContato(e)}</div>
     <div class="msg fila-msg">${esc(msg)}</div>
     <div class="fila-acoes">${acoes}</div></article>`;
 }
@@ -63,4 +63,5 @@ function vEnviar(el) {
     redesenhar();
   });
   $$("[data-fila-ficha]", el).forEach(b => b.onclick = () => abrirFicha(b.dataset.filaFicha));
+  ligarXContato(el);   /* o xizinho de excluir o contato (index.html) */
 }
