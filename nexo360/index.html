@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Syne:wght@500;600;700&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="preload" as="image" href="assets/frames/desktop/f_0001.webp">
-  <link rel="stylesheet" href="estilo.css?v=11">
+  <link rel="stylesheet" href="estilo.css?v=13">
 </head>
 <body>
 
@@ -103,9 +103,13 @@
       <p>Vídeo de 1 minuto e 25 segundos, com som e legenda: o que a sua empresa ganha, quem cuida de cada parte e como pedir o raio-x.</p>
     </div>
     <div class="video-quadro revelar">
-      <video controls preload="none" playsinline poster="assets/video/nexo360-explica-capa.webp?v=2" width="1920" height="1080" aria-label="Vídeo: como o Nexo 360 funciona">
+      <video controls preload="metadata" playsinline poster="assets/video/nexo360-explica-capa.webp?v=2" width="1920" height="1080" aria-label="Vídeo: como o Nexo 360 funciona">
         <source src="assets/video/nexo360-explica.mp4?v=2" type="video/mp4">
       </video>
+      <button type="button" class="video-som" hidden>
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M3 9v6h4l5 4V5L7 9H3zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>
+        Ouvir com som
+      </button>
     </div>
   </section>
 
@@ -306,6 +310,6 @@
 </a>
 
 <script src="config.js?v=11"></script>
-<script src="app.js?v=11"></script>
+<script src="app.js?v=13"></script>
 </body>
 </html>

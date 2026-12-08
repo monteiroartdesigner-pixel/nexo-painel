@@ -281,4 +281,41 @@
       form.reset();
     });
   }
+  /* ── Vídeo explicativo: toca sozinho quando aparece na tela ──────────────
+     O navegador só deixa tocar sozinho sem som. Então tenta com som; se for barrado, toca mudo
+     (a legenda está no vídeo) e mostra "Ouvir com som", que volta ao começo já com áudio.
+     Sai da tela, pausa; volta, continua. Se a pessoa pausar, não toca de novo sozinho.
+     Toca mesmo com "reduzir movimento" (pedido do Ricardo): os controles deixam pausar. */
+  const video = document.querySelector("#entenda video");
+  const som = document.querySelector("#entenda .video-som");
+  if (video && som && "IntersectionObserver" in window) {
+    let pausaNossa = false, pessoaPausou = false;
+    const mostrarSom = () => { som.hidden = !video.muted; };
+    const tocar = () => {
+      if (pessoaPausou || video.ended || !video.paused) return;
+      video.play().catch(() => {
+        video.muted = true;
+        mostrarSom();
+        return video.play();
+      }).catch(() => {});
+    };
+    video.addEventListener("pause", () => {
+      if (pausaNossa) { pausaNossa = false; return; }
+      if (!video.ended) pessoaPausou = true;
+    });
+    video.addEventListener("play", () => { pessoaPausou = false; });
+    video.addEventListener("volumechange", mostrarSom);
+    som.addEventListener("click", () => {
+      video.muted = false;
+      video.volume = 1;
+      video.currentTime = 0;
+      pessoaPausou = false;
+      video.play().catch(() => {});
+      som.hidden = true;
+    });
+    new IntersectionObserver(([e]) => {
+      if (e.intersectionRatio >= 0.5) tocar();
+      else if (!video.paused) { pausaNossa = true; video.pause(); }
+    }, { threshold: [0, 0.5] }).observe(video);
+  }
 })();

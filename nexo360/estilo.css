@@ -180,6 +180,22 @@ p { margin: 0 0 1em; color: var(--texto-suave); text-wrap: pretty; }
   background: #000; box-shadow: 0 30px 80px rgb(0 0 0 / .45);
 }
 .video-quadro video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; }
+.video-quadro { position: relative; }
+.video-som {
+  position: absolute; left: 50%; top: 50%; translate: -50% -50%;
+  display: inline-flex; align-items: center; gap: 10px;
+  padding: 16px 26px; border: 0; border-radius: 999px; cursor: pointer; white-space: nowrap;
+  background: var(--acento); color: var(--acento-texto);
+  font: 600 clamp(15px, 1.4vw, 18px)/1 var(--fonte-texto);
+  box-shadow: 0 12px 40px rgb(0 0 0 / .5), 0 0 0 0 rgb(111 144 234 / .55);
+  animation: som-pulso 2.2s var(--ease) infinite;
+}
+.video-som:hover { filter: brightness(1.08); }
+.video-som:focus-visible { outline: 3px solid var(--texto); outline-offset: 3px; }
+.video-som[hidden] { display: none; }
+@keyframes som-pulso { 70% { box-shadow: 0 12px 40px rgb(0 0 0 / .5), 0 0 0 18px rgb(111 144 234 / 0); } 100% { box-shadow: 0 12px 40px rgb(0 0 0 / .5), 0 0 0 0 rgb(111 144 234 / 0); } }
+@media (prefers-reduced-motion: reduce) { .video-som { animation: none; } }
+@media (max-width: 640px) { .video-som { top: 42%; padding: 12px 18px; gap: 8px; } }
 
 /* ── Contato ───────────────────────────────────────────────────────────── */
 .secao--contato { justify-items: center; }
