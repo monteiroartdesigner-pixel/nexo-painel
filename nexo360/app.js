@@ -133,14 +133,58 @@
   document.querySelectorAll(".revelar").forEach((el) => io.observe(el));
   document.querySelectorAll("[data-ano]").forEach((el) => (el.textContent = new Date().getFullYear()));
 
+  /* ── De onde veio a pessoa (o link marcado de cada peça) ────────────── */
+  // Cada post e anúncio usa um link com ?utm_..., por exemplo ?utm_medium=impulso&utm_content=reel1.
+  // A origem fica guardada no navegador por 30 dias, para valer mesmo se a pessoa voltar depois.
+  const NOMES = { reel1: "Reel 1", reel2: "Reel 2", reel3: "Reel 3", reel4: "Reel 4", carrossel: "Carrossel",
+    story1: "Story 1", story2: "Story 2", story3: "Story 3" };
+  const MEIOS = { impulso: "impulso", bio: "bio do Instagram", story: "story", comentario: "comentário 360",
+    status: "status do WhatsApp", collab: "collab" };
+  const origem = (() => {
+    const q = new URLSearchParams(location.search);
+    const u = { fonte: q.get("utm_source"), meio: q.get("utm_medium"), peca: q.get("utm_content"), campanha: q.get("utm_campaign") };
+    const chave = "nexo360-origem";
+    if (u.fonte || u.meio || u.peca) {
+      try { localStorage.setItem(chave, JSON.stringify({ ...u, quando: Date.now() })); } catch (e) {}
+    } else {
+      try {
+        const g = JSON.parse(localStorage.getItem(chave) || "null");
+        if (g && Date.now() - g.quando < 30 * 864e5) Object.assign(u, g);
+      } catch (e) {}
+    }
+    const peca = u.peca && (NOMES[u.peca] || u.peca);
+    const meio = u.meio && (MEIOS[u.meio] || u.meio);
+    const fonte = u.fonte === "cwk" ? "perfil da CWK" : u.fonte;
+    let rotulo, curto;
+    if (peca) { rotulo = meio ? `${peca} (${meio})` : peca; curto = peca; }
+    else if (meio) { rotulo = curto = meio.charAt(0).toUpperCase() + meio.slice(1); }
+    else if (fonte) { rotulo = curto = fonte.charAt(0).toUpperCase() + fonte.slice(1); }
+    else {
+      const ref = document.referrer;
+      rotulo = /instagram|facebook|fb\.|l\.instagram/i.test(ref) ? "Instagram (link sem marca)"
+        : /google\./i.test(ref) ? "Google" : ref && !ref.includes(location.host) ? `Outro site (${new URL(ref).host})` : "Direto";
+      curto = "";
+    }
+    return { rotulo, curto, ...u };
+  })();
+
   /* ── WhatsApp ─────────────────────────────────────────────────────────── */
   if (whats && S.whatsapp) {
     const num = String(S.whatsapp.numero || "").replace(/\D/g, "");
-    whats.href = `https://wa.me/${num}?text=${encodeURIComponent(S.whatsapp.mensagem || "")}`;
+    const msg = (S.whatsapp.mensagem || "") + (origem.curto ? `\n\n(Origem: ${origem.curto})` : "");
+    whats.href = `https://wa.me/${num}?text=${encodeURIComponent(msg)}`;
     document.querySelectorAll("[data-whats]").forEach((a) => {
       a.href = whats.href; a.target = "_blank"; a.rel = "noopener";
     });
   }
+
+  /* ── Nota do pedido: quem responder primeiro ──────────────────────────── */
+  // A = dono ou sócio que quer começar agora ou em até 3 meses · B = dono sem prazo ou quem ajuda a decidir · C = não decide
+  const notaDo = (d) => {
+    if (/não decido/i.test(d.decide || "")) return "C";
+    if (/dono|sócio/i.test(d.decide || "") && /agora|até 3 meses/i.test(d.quando || "")) return "A";
+    return "B";
+  };
 
   /* ── Formulário → e-mail ──────────────────────────────────────────────── */
   const form = document.querySelector(".form");
@@ -164,9 +208,14 @@
         return avisar("Confira os campos destacados e preencha o que falta.", "falha");
       }
 
-      const dados = Object.fromEntries(new FormData(form));
-      delete dados._honey;
-      const assunto = S.contato.assunto || `Novo contato pelo site ${S.nome || ""}`;
+      const respostas = Object.fromEntries(new FormData(form));
+      delete respostas._honey;
+      const nota = notaDo(respostas);
+      // a nota e a origem vão na frente, para bater o olho no e-mail
+      const dados = { nota: `${nota} · ${{ A: "dono, quer começar em até 3 meses", B: "dono sem prazo ou ajuda a decidir", C: "não decide" }[nota]}`,
+        origem: origem.rotulo, ...respostas };
+      if (origem.campanha) dados.campanha = origem.campanha;
+      const assunto = `Nexo 360 · Nota ${nota} · ${origem.rotulo} · ${respostas.empresa || ""}, ${respostas.cidade || ""}`;
       let url, corpo;
       if (S.contato.web3formsChave) {
         url = "https://api.web3forms.com/submit";
