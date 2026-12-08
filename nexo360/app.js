@@ -117,14 +117,21 @@
   /* ── Topo, revelar e ano ──────────────────────────────────────────────── */
   const topo = document.querySelector(".topo");
   const whats = document.querySelector(".whats");
-  let formNaTela = false; // o botão flutuante se recolhe para não cobrir o "Enviar"
+  const raiox = document.querySelector(".raiox-flutua");
+  const capa = document.querySelector("#inicio");
+  let formNaTela = false; // os botões flutuantes se recolhem para não cobrir o "Enviar"
   const aoRolar = () => {
     topo && topo.classList.toggle("rolou", scrollY > 40);
     whats && whats.classList.toggle("visivel", scrollY > innerHeight * 0.6 && !formNaTela);
+    // "Pedir meu raio-x" desce para o lado do WhatsApp quando a capa sai da tela
+    const capaAcabou = !capa || capa.getBoundingClientRect().bottom < innerHeight * 0.5;
+    raiox && raiox.classList.toggle("visivel", capaAcabou && !formNaTela);
   };
   const formEl = document.querySelector(".form");
   if (formEl) new IntersectionObserver(([e]) => { formNaTela = e.isIntersecting; aoRolar(); }).observe(formEl);
-  addEventListener("scroll", aoRolar, { passive: true });
+  addEventListener("scroll", () => requestAnimationFrame(aoRolar), { passive: true });
+  addEventListener("scrollend", aoRolar);
+  addEventListener("resize", aoRolar);
   aoRolar();
 
   const io = new IntersectionObserver((es) => es.forEach((e) => {

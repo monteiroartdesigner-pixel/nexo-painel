@@ -242,6 +242,23 @@ p { margin: 0 0 1em; color: var(--texto-suave); text-wrap: pretty; }
 .whats::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid #25d366; animation: pulso 2.6s ease-out infinite; }
 @keyframes pulso { from { transform: scale(1); opacity: .7; } to { transform: scale(1.6); opacity: 0; } }
 
+/* ── Raio-X flutuante: aparece quando a capa acaba, ao lado do WhatsApp ── */
+.raiox-flutua {
+  position: fixed; z-index: 60;
+  right: calc(max(16px, env(safe-area-inset-right)) + 58px + 12px); bottom: max(18px, env(safe-area-inset-bottom));
+  height: 58px; padding: 0 26px 0 22px; border-radius: 999px;
+  display: inline-flex; align-items: center; gap: 10px; white-space: nowrap;
+  background: var(--acento); color: var(--acento-texto); text-decoration: none;
+  font: 600 16px/1 var(--fonte-texto); box-shadow: 0 10px 30px rgb(0 0 0 / .35);
+  opacity: 0; translate: 0 -40px; pointer-events: none;
+  transition: opacity .45s var(--ease), translate .6s var(--ease), filter .2s;
+}
+.raiox-flutua.visivel { opacity: 1; translate: 0 0; pointer-events: auto; }
+.raiox-flutua:hover { filter: brightness(1.08); }
+.raiox-flutua:focus-visible { outline: 3px solid var(--texto); outline-offset: 3px; }
+@media (max-width: 400px) { .raiox-flutua { padding: 0 18px 0 16px; font-size: 15px; gap: 8px; } }
+@media (prefers-reduced-motion: reduce) { .raiox-flutua { translate: none; } }
+
 /* ── Rodapé ────────────────────────────────────────────────────────────── */
 .rodape { padding: 0 var(--gutter) 40px; }
 .rodape-equipe { color: inherit; text-decoration: underline; text-underline-offset: 3px; padding: 10px 0; }
