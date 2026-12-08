@@ -173,6 +173,14 @@ p { margin: 0 0 1em; color: var(--texto-suave); text-wrap: pretty; }
 /* Parallax leve aplicado pelo app.js */
 .arte[data-parallax] { will-change: transform; }
 
+/* ── Vídeo explicativo ─────────────────────────────────────────────────── */
+.video-quadro {
+  width: 100%; max-width: var(--largura);
+  border: 1px solid var(--linha); border-radius: var(--raio); overflow: hidden;
+  background: #000; box-shadow: 0 30px 80px rgb(0 0 0 / .45);
+}
+.video-quadro video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; }
+
 /* ── Contato ───────────────────────────────────────────────────────────── */
 .secao--contato { justify-items: center; }
 .painel--form { width: 100%; max-width: 760px; }
