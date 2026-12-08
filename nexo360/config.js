@@ -2,7 +2,7 @@ window.SITE = {
   nome: "Nexo 360",
 
   whatsapp: {
-    numero: "5541998460993", // Ricardo · NEXO
+    numero: "5545988057280", // Ricardo · NEXO
     mensagem: "Oi, Ricardo! Vi o Nexo 360 e quero o raio-x da minha empresa no Google.",
   },
 

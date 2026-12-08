@@ -99,6 +99,17 @@
     requestAnimationFrame(quadro);
   }
 
+  /* ── Artes animadas: tocam só quando aparecem na tela ─────────────────── */
+  // com "reduzir movimento" ficam paradas no pôster (a mesma imagem de antes)
+  const videos = reduzir ? [] : [...document.querySelectorAll("video[data-anim]")];
+  if (videos.length) {
+    const vio = new IntersectionObserver((es) => es.forEach((e) => {
+      const v = e.target;
+      if (e.isIntersecting) { v.play().catch(() => {}); } else { v.pause(); }
+    }), { rootMargin: "200px 0px" });
+    videos.forEach((v) => vio.observe(v));
+  }
+
   /* ── Parallax leve nas artes ──────────────────────────────────────────── */
   const artes = reduzir ? [] : [...document.querySelectorAll(".arte")];
   if (artes.length) {
