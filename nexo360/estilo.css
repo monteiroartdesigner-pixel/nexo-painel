@@ -220,6 +220,8 @@ p { margin: 0 0 1em; color: var(--texto-suave); text-wrap: pretty; }
 
 /* ── Rodapé ────────────────────────────────────────────────────────────── */
 .rodape { padding: 0 var(--gutter) 40px; }
+.rodape-equipe { color: inherit; text-decoration: underline; text-underline-offset: 3px; padding: 10px 0; }
+.rodape-equipe:hover { color: var(--texto); }
 .rodape-painel { max-width: var(--largura); margin: 0 auto; display: flex; flex-wrap: wrap; gap: 12px 32px; align-items: center; justify-content: space-between; font-size: 14px; color: var(--texto-suave); padding: 24px 32px; }
 
 /* ── Nexo 360: partes próprias ─────────────────────────────────────────── */

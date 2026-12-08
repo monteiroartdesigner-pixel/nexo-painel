@@ -248,7 +248,19 @@
       link.textContent = "Não abriu? Toque aqui.";
       status.append(link);
 
-      // 2) Cópia por e-mail, com a nota e a origem no assunto. Se o serviço de e-mail falhar, o WhatsApp já garantiu o pedido.
+      // 2) O pedido entra no NEXO MASTER, na aba Raio-X (a bolinha e a nota são recalculadas lá).
+      //    text/plain evita a pré-checagem de CORS; se falhar, o WhatsApp já garantiu o pedido.
+      if (S.master && S.master.pedido) {
+        const corta = (v) => String(v || "").slice(0, 120);
+        fetch(S.master.pedido, {
+          method: "POST", keepalive: true,
+          headers: { "Content-Type": "text/plain;charset=UTF-8" },
+          body: JSON.stringify({ ...respostas, _honey: "",
+            origem: { rotulo: corta(origem.rotulo), source: corta(origem.fonte), medium: corta(origem.meio), content: corta(origem.peca), campaign: corta(origem.campanha) } }),
+        }).catch((e) => console.warn("O pedido não entrou no MASTER (seguiu pelo WhatsApp):", e));
+      }
+
+      // 3) Cópia por e-mail, com a nota e a origem no assunto. Se o serviço de e-mail falhar, o WhatsApp já garantiu o pedido.
       const dados = { potencial: `${pot.bola} ${pot.nome}`, nota: `${nota} · ${{ A: "dono, quer começar em até 3 meses", B: "dono sem prazo ou ajuda a decidir", C: "não decide" }[nota]}`,
         origem: origem.rotulo, ...respostas };
       if (origem.campanha) dados.campanha = origem.campanha;

@@ -13,6 +13,12 @@ window.SITE = {
     assunto: "Nexo 360: novo pedido de raio-x pelo site",
   },
 
+  // NEXO MASTER: os pedidos do raio-x entram na aba Raio-X; o login fica no rodapé ("Acesso da equipe").
+  master: {
+    pedido: "https://powderblue-fish-614576.hostingersite.com/_api/raiox/submit",
+    login: "https://powderblue-fish-614576.hostingersite.com/login",
+  },
+
   frames: {
     total: 160,
     foco: 0.61, // a loja e o pino ficam um pouco à direita do centro
