@@ -186,7 +186,16 @@
     return "B";
   };
 
-  /* ── Formulário → e-mail ──────────────────────────────────────────────── */
+  /* ── Potencial do cliente (só para a equipe): qual plano tende a caber ── */
+  // Pela resposta do caixa: 🔴 mais em conta · 🟡 médio · 🟢 mais alto. O Ricardo confirma na conversa.
+  const potencialDo = (d) => {
+    const c = d.caixa || "";
+    if (/tem caixa/i.test(c)) return { bola: "🟢", nome: "verde · plano mais alto (tem caixa, falta direção)" };
+    if (/gira/i.test(c)) return { bola: "🟡", nome: "amarelo · plano médio (gira, mas sobra pouco)" };
+    return { bola: "🔴", nome: "vermelho · plano mais em conta (caixa apertado)" };
+  };
+
+  /* ── Formulário → WhatsApp do Ricardo (e cópia por e-mail) ──────────────────────────────────────────────── */
   const form = document.querySelector(".form");
   if (form && S.contato) {
     const status = form.querySelector(".form-status");
@@ -211,11 +220,39 @@
       const respostas = Object.fromEntries(new FormData(form));
       delete respostas._honey;
       const nota = notaDo(respostas);
-      // a nota e a origem vão na frente, para bater o olho no e-mail
-      const dados = { nota: `${nota} · ${{ A: "dono, quer começar em até 3 meses", B: "dono sem prazo ou ajuda a decidir", C: "não decide" }[nota]}`,
+      const pot = potencialDo(respostas);
+
+      // 1) O pedido vai pelo WhatsApp do Ricardo, já com as respostas (caminho garantido e grátis).
+      //    Abre aqui, ainda dentro do clique, para o navegador não bloquear.
+      const num = String((S.whatsapp && S.whatsapp.numero) || "").replace(/\D/g, "");
+      const linhas = [
+        "Oi, Ricardo! Quero o raio-x da minha empresa no Google.",
+        "",
+        `Nome: ${respostas.nome}`,
+        `Empresa: ${respostas.empresa} · ${respostas.cidade}`,
+        `Decido pela empresa: ${respostas.decide}`,
+        `Aparece no Google com avaliações: ${respostas.google}`,
+        `Caixa hoje: ${respostas.caixa}`,
+        `Quando quero começar: ${respostas.quando}`,
+      ];
+      // a última linha é o resumo discreto para o Ricardo: cor do potencial, nota e origem
+      linhas.push("", `${pot.bola} ${nota}${origem.curto ? ` · ${origem.curto}` : ""}`);
+      const zap = `https://wa.me/${num}?text=${encodeURIComponent(linhas.join("\n"))}`;
+      const aba = window.open(zap, "_blank");
+      if (aba) aba.opener = null; else location.href = zap;      // sem janela nova (bloqueio), abre aqui mesmo
+
+      status.textContent = "Abrimos o seu WhatsApp com as respostas. É só tocar em enviar. ";
+      status.className = "form-status campo--inteiro ok";
+      const link = document.createElement("a");
+      link.href = zap; link.target = "_blank"; link.rel = "noopener";
+      link.textContent = "Não abriu? Toque aqui.";
+      status.append(link);
+
+      // 2) Cópia por e-mail, com a nota e a origem no assunto. Se o serviço de e-mail falhar, o WhatsApp já garantiu o pedido.
+      const dados = { potencial: `${pot.bola} ${pot.nome}`, nota: `${nota} · ${{ A: "dono, quer começar em até 3 meses", B: "dono sem prazo ou ajuda a decidir", C: "não decide" }[nota]}`,
         origem: origem.rotulo, ...respostas };
       if (origem.campanha) dados.campanha = origem.campanha;
-      const assunto = `Nexo 360 · Nota ${nota} · ${origem.rotulo} · ${respostas.empresa || ""}, ${respostas.cidade || ""}`;
+      const assunto = `Nexo 360 · ${pot.bola} Nota ${nota} · ${origem.rotulo} · ${respostas.empresa || ""}, ${respostas.cidade || ""}`;
       let url, corpo;
       if (S.contato.web3formsChave) {
         url = "https://api.web3forms.com/submit";
@@ -224,25 +261,12 @@
         url = `https://formsubmit.co/ajax/${encodeURIComponent(S.contato.email)}`;
         corpo = { _subject: assunto, _template: "table", _captcha: "false", ...dados };
       }
-
-      botao.disabled = true;
-      avisar("Enviando…");
-      try {
-        const r = await fetch(url, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Accept: "application/json" },
-          body: JSON.stringify(corpo),
-        });
-        const j = await r.json().catch(() => ({}));
-        if (!r.ok || j.success === false || j.success === "false") throw new Error(j.message || r.status);
-        form.reset();
-        avisar("Recebemos seu contato. Em breve falamos com você.", "ok");
-      } catch (e) {
-        console.warn("Falha no envio do formulário:", e);
-        avisar("Não foi possível enviar agora. Chame a gente no WhatsApp.", "falha");
-      } finally {
-        botao.disabled = false;
-      }
+      fetch(url, {
+        method: "POST", keepalive: true,
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify(corpo),
+      }).catch((e) => console.warn("Cópia por e-mail não saiu (o pedido seguiu pelo WhatsApp):", e));
+      form.reset();
     });
   }
 })();

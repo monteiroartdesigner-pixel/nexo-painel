@@ -189,6 +189,8 @@ p { margin: 0 0 1em; color: var(--texto-suave); text-wrap: pretty; }
 .campo.erro input { border-color: #d9776b; }
 .pote { position: absolute; left: -9999px; }
 .form-status { min-height: 1.4em; margin: 0; font-size: 14px; }
+.form-status a { color: inherit; text-underline-offset: 3px; }
+.form-nota { margin: -6px 0 0; font-size: 13px; color: var(--texto-suave); }
 .form-status.ok { color: var(--acento); }
 .form-status.falha { color: #e39a90; }
 @media (max-width: 640px) { .form { grid-template-columns: 1fr; } }
