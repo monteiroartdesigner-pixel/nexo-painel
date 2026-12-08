@@ -237,23 +237,24 @@ p { margin: 0 0 1em; color: var(--texto-suave); text-wrap: pretty; }
 @media (max-height: 860px) and (min-width: 861px) { .momento--ficha { display: none; } }
 
 /* Avisos que chegam quando a loja acende */
-.momento--avisos { inset: 24vh var(--gutter) auto auto; width: 320px; max-width: none; filter: none; transform: none; }
-.avisos { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+/* os avisos entram à esquerda, grandes, entre o 2º momento e o fecho (a loja acende junto) */
+.momento--avisos { inset: auto auto max(12vh, 104px) var(--gutter); width: min(480px, calc(100% - 2 * var(--gutter))); max-width: none; filter: none; transform: none; }
+.avisos { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
 .aviso {
-  display: flex; gap: 12px; align-items: flex-start;
-  padding: 12px 14px; border-radius: 16px; border: 1px solid var(--linha);
+  display: flex; gap: 16px; align-items: flex-start;
+  padding: 16px 20px; border-radius: 20px; border: 1px solid var(--linha);
   background: rgb(10 14 24 / .62); backdrop-filter: blur(16px) saturate(1.2); -webkit-backdrop-filter: blur(16px) saturate(1.2);
   box-shadow: 0 12px 32px rgb(0 0 0 / .35);
-  font-size: 14px; line-height: 1.4; color: var(--texto);
+  font-size: 17px; line-height: 1.4; color: var(--texto);
   opacity: 0; transform: translateY(-14px) scale(.98);
   transition: opacity .5s var(--ease), transform .6s var(--ease);
 }
 .momento--avisos.ativo .aviso { opacity: 1; transform: none; }
 .momento--avisos.ativo .aviso:nth-child(2) { transition-delay: .35s; }
 .momento--avisos.ativo .aviso:nth-child(3) { transition-delay: .7s; }
-.aviso-icone { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--marinho); }
-.aviso-icone svg { width: 19px; height: 19px; fill: none; stroke: var(--texto); stroke-width: 1.7; stroke-linejoin: round; }
-.aviso-app { display: block; font-size: 12px; color: var(--texto-suave); margin-bottom: 2px; }
+.aviso-icone { flex: none; width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--marinho); }
+.aviso-icone svg { width: 23px; height: 23px; fill: none; stroke: var(--texto); stroke-width: 1.7; stroke-linejoin: round; }
+.aviso-app { display: block; font-size: 13.5px; color: var(--texto-suave); margin-bottom: 2px; }
 .botao--linha { background: transparent; color: var(--texto); border: 1px solid var(--linha); }
 .botao--linha:hover { border-color: var(--acento); }
 .painel--largo { width: 100%; max-width: var(--largura); }
@@ -274,11 +275,18 @@ p { margin: 0 0 1em; color: var(--texto-suave); text-wrap: pretty; }
 .nao { list-style: none; margin: 1.2em 0 0; padding: 0; display: grid; gap: 18px; }
 .nao li { padding-top: 18px; border-top: 1px solid var(--linha); color: var(--texto-suave); }
 .nao strong { display: block; color: var(--texto); font-weight: 600; }
-.pessoas { width: 100%; max-width: var(--largura); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; align-items: end; }
-.pessoa { margin: 0; position: relative; display: grid; justify-items: center; isolation: isolate; }
-.pessoa::before { content: ""; position: absolute; inset: 8% 12% 30%; z-index: -1; background: radial-gradient(closest-side, rgb(27 58 138 / .55), transparent); }
-.pessoa > img { height: min(62vh, 560px); width: auto; -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent); mask-image: linear-gradient(to bottom, #000 72%, transparent); }
-.pessoa figcaption { margin-top: -70px; width: min(100%, 420px); display: grid; gap: 4px; text-align: center; padding: 20px 24px; }
+.pessoas { width: 100%; max-width: var(--largura); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; align-items: stretch; }
+.pessoa { margin: 0; position: relative; display: grid; grid-template-rows: auto 1fr; justify-items: center; isolation: isolate; }
+.pessoa::before { content: ""; position: absolute; inset: 4% 6% 26%; z-index: -1; background: radial-gradient(closest-side, rgb(27 58 138 / .35), transparent); }
+/* fotos de estúdio inteiras: as bordas somem no fundo da página (sem recorte e sem retângulo) */
+.pessoa > img { height: min(66vh, 600px); width: auto; aspect-ratio: 4 / 5; object-fit: cover; object-position: 50% 20%;
+  --borda-v: linear-gradient(to bottom, transparent 0%, #000 18%, #000 64%, transparent 95%);
+  --borda-h: linear-gradient(to right, transparent 0%, #000 20%, #000 80%, transparent 100%);
+  --borda-r: radial-gradient(ellipse 60% 64% at 50% 42%, #000 50%, transparent 100%);
+  -webkit-mask-image: var(--borda-r), var(--borda-v), var(--borda-h);
+          mask-image: var(--borda-r), var(--borda-v), var(--borda-h);
+  -webkit-mask-composite: source-in, source-in; mask-composite: intersect; }
+.pessoa figcaption { margin-top: -70px; width: min(100%, 420px); display: grid; align-content: start; gap: 4px; text-align: center; padding: 20px 24px; }
 .pessoa figcaption strong { font-family: var(--fonte-titulo); font-size: 20px; }
 .pessoa figcaption span { color: var(--texto-suave); font-size: .95em; }
 .pessoa figcaption a { color: var(--acento); text-underline-offset: 3px; font-variant-numeric: tabular-nums; }
@@ -296,7 +304,7 @@ p { margin: 0 0 1em; color: var(--texto-suave); text-wrap: pretty; }
 .assinatura-nexo img { height: 34px; width: auto; }
 @media (max-width: 860px) {
   .entregas, .momentos, .pessoas { grid-template-columns: 1fr; }
-  .pessoa > img { height: min(52vh, 440px); }
+  .pessoa > img { height: min(58vh, 480px); }
 }
 
 /* ── Revelar ao rolar ──────────────────────────────────────────────────── */
@@ -315,8 +323,10 @@ p { margin: 0 0 1em; color: var(--texto-suave); text-wrap: pretty; }
   .momento--ficha { display: none; }
   .momento--avisos { inset: auto var(--gutter) 10vh; width: auto; }
   .avisos { gap: 8px; }
-  .aviso { padding: 9px 12px; font-size: 13px; border-radius: 14px; }
-  .aviso-icone { width: 30px; height: 30px; }
+  .aviso { padding: 12px 14px; font-size: 15px; border-radius: 16px; gap: 12px; }
+  .aviso-icone { width: 36px; height: 36px; }
+  .aviso-icone svg { width: 20px; height: 20px; }
+  .aviso-app { font-size: 12.5px; }
   .cine-onca { right: auto; left: var(--gutter); top: 13vh; width: 30vw; opacity: .11; }
   .menu-cta { white-space: nowrap; padding: 8px 12px; font-size: 13px; }
   .topo { gap: 10px; }

@@ -99,15 +99,48 @@
     requestAnimationFrame(quadro);
   }
 
-  /* ── Artes animadas: tocam só quando aparecem na tela ─────────────────── */
-  // com "reduzir movimento" ficam paradas no pôster (a mesma imagem de antes)
-  const videos = reduzir ? [] : [...document.querySelectorAll("video[data-anim]")];
+  /* ── Artes animadas: andam com a rolagem, como a abertura ─────────────── */
+  // O quadro segue a posição da seção na tela. Nada se mexe sozinho: só quando a pessoa rola,
+  // então vale também com "reduzir movimento" ligado no Windows ou no celular.
+  const videos = [...document.querySelectorAll("video[data-anim]")];
   if (videos.length) {
+    const VOLTAS = 1.5;                              // passadas da animação enquanto a seção cruza a tela
+    const ativos = new Set();
+    const pos = new Map();
+    let pedido = false;
+    const pedir = () => { if (!pedido) { pedido = true; requestAnimationFrame(passo); } };
+    function passo() {
+      pedido = false;
+      let continua = false;
+      for (const v of ativos) {
+        if (!v.duration || v.readyState < 1 || v.seeking) continue;   // o "seeked" chama de novo
+        const r = v.parentElement.getBoundingClientRect();
+        const alvo = Math.min(1, Math.max(0, (innerHeight - r.top) / (innerHeight + r.height)));
+        const antes = pos.get(v);
+        const p = antes == null || reduzir ? alvo : antes + (alvo - antes) * 0.2;
+        pos.set(v, p);
+        if (Math.abs(alvo - p) > 0.0005) continua = true;
+        const t = Math.min(((p * VOLTAS) % 1) * v.duration, v.duration - 0.05);
+        if (Math.abs(v.currentTime - t) > 1 / 48) v.currentTime = t;
+      }
+      if (continua) pedir();
+    }
     const vio = new IntersectionObserver((es) => es.forEach((e) => {
       const v = e.target;
-      if (e.isIntersecting) { v.play().catch(() => {}); } else { v.pause(); }
-    }), { rootMargin: "200px 0px" });
-    videos.forEach((v) => vio.observe(v));
+      if (e.isIntersecting) {
+        if (v.preload !== "auto") { v.preload = "auto"; v.load(); }   // baixa só quando chega perto
+        ativos.add(v);
+        pedir();
+      } else ativos.delete(v);
+    }), { rootMargin: "500px 0px" });
+    videos.forEach((v) => {
+      v.pause();
+      v.addEventListener("loadedmetadata", pedir);
+      v.addEventListener("seeked", pedir);
+      vio.observe(v);
+    });
+    addEventListener("scroll", pedir, { passive: true });
+    addEventListener("resize", pedir);
   }
 
   /* ── Parallax leve nas artes ──────────────────────────────────────────── */
