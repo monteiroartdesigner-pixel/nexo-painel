@@ -264,3 +264,10 @@
 /* ficha do topo: títulos com folga em cada coluna */
 .cine--busca .ficha dt { font-size: clamp(12.5px, .92vw, 15px); letter-spacing: 0; }
 .cine--busca .ficha > div { padding: 0 16px; }
+
+/* logos de verdade nos cartões da cena */
+.logo-ig { flex: none; width: 3.1em; height: 3.1em; border-radius: .95em; display: grid; place-items: center; background: radial-gradient(circle at 30% 107%, #FED576 0%, #F47133 26%, #BC3081 55%, #4C63D2 100%); }
+.logo-ig svg { width: 1.75em; height: 1.75em; fill: none; stroke: #fff; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.sat--whats .de { display: inline-flex; align-items: center; gap: .55em; }
+.logo-wa { flex: none; width: 1.9em; height: 1.9em; border-radius: 50%; background: #25D366; display: grid; place-items: center; }
+.logo-wa svg { width: 1.2em; height: 1.2em; }

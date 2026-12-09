@@ -64,3 +64,23 @@
   .figurinhas--direita .anim, .figurinhas--esquerda .anim { top: 12px; width: 84px; }
   .figurinhas--esquerda .anim { width: 76px; }
 }
+
+.a-cursor { animation: a-pisca 1s steps(2, start) infinite; }
+@keyframes a-pisca { to { opacity: 0; } }
+
+/* "reduzir movimento": o global do estilo.css desliga tudo, então os enfeites voltam aqui, bem mais lentos (7s) */
+@media (prefers-reduced-motion: reduce) {
+  .anim .a-pino { animation: a-queda 7s cubic-bezier(.3, .7, .3, 1) infinite !important; }
+  .anim .a-sombra { animation: a-sombra 7s ease-in-out infinite !important; }
+  .anim .a-onda { animation: a-onda 7s ease-out infinite !important; }
+  .anim .a-est { animation: a-pop 7s ease-out infinite !important; }
+  .anim .a-brilho { animation: a-brilho 5s ease-in-out infinite !important; }
+  .anim .a-cartao { animation: a-flutua 7s ease-in-out infinite !important; }
+  .anim .a-cel { animation: a-balanca 7s ease-in-out infinite !important; }
+  .anim .a-badge { animation: a-pula 5s ease-out infinite !important; }
+  .anim .a-linha { animation: a-linha 7s ease-in-out infinite !important; }
+  .anim .a-mega { animation: a-grita 6s ease-in-out infinite !important; }
+  .anim .a-proibe { animation: a-pulsa 5s ease-in-out infinite !important; }
+  .anim .a-som { animation: a-som 6s ease-out infinite !important; }
+  .anim .a-cursor { animation: a-pisca 1.4s steps(2, start) infinite !important; }
+}
