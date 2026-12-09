@@ -5,66 +5,22 @@
   const estreito = matchMedia("(max-width: 860px)"); // mesmo corte do CSS do celular
 
 
-  /* ── Rolagem que toca o vídeo ─────────────────────────────────────────── */
+  /* ── Abertura: a rolagem abre a loja ──────────────────────────────────────
+     Tudo segue a rolagem (sem tempo próprio): o dia clareia, a porta sobe, a luz de dentro acende,
+     a placa NEXO 360 liga, o pino, as estrelas e o celular sobem de trás do telhado.
+     Depois o pino gira com a rolagem e o celular chacoalha quando chegam os avisos. */
   const cine = document.querySelector(".cine");
-  const canvas = cine && cine.querySelector(".cine-canvas");
-  if (cine && canvas && S.frames && S.frames.total) {
-    const ctx = canvas.getContext("2d");
-    const total = S.frames.total;
-    const padrao = celular ? S.frames.mobile : S.frames.desktop;
-    const src = (i) => padrao.replace("{n}", String(i + 1).padStart(4, "0"));
-    const quadros = new Array(total);
+  const cena = cine && cine.querySelector(".cena");
+  if (cine && cena) {
     const momentos = [...cine.querySelectorAll(".momento")];
-    let alvo = 0, atual = 0, desenhado = -1;
-
-    const carregar = (i) => {
-      if (quadros[i]) return quadros[i];
-      const img = new Image();
-      img.decoding = "async";
-      img.src = src(i);
-      img.onload = () => { if (Math.round(atual) === i || desenhado === -1) desenhar(i, true); };
-      return (quadros[i] = img);
-    };
-
-    // Carrega em passadas (1 a cada 8, depois 1 a cada 4…) para cobrir o filme inteiro cedo
-    carregar(0);
-    {
-      const fila = [];
-      for (const passo of [8, 4, 2, 1]) for (let i = 0; i < total; i += passo) if (!fila.includes(i)) fila.push(i);
-      let k = 0;
-      const lote = () => { for (let n = 0; n < 6 && k < fila.length; n++) carregar(fila[k++]); if (k < fila.length) setTimeout(lote, 40); };
-      lote();
-    }
-
-    const pronto = (i) => quadros[i] && quadros[i].complete && quadros[i].naturalWidth;
-    const maisProximo = (i) => {
-      for (let d = 0; d < total; d++) {
-        if (pronto(i - d)) return i - d;
-        if (pronto(i + d)) return i + d;
-      }
-      return -1;
-    };
-
-    const ajustar = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.round(canvas.clientWidth * dpr);
-      canvas.height = Math.round(canvas.clientHeight * dpr);
-      desenhado = -1;
-      desenhar(Math.round(atual), true);
-    };
-
-    function desenhar(i, forcar) {
-      const j = maisProximo(i);
-      if (j < 0 || (j === desenhado && !forcar)) return;
-      const img = quadros[j];
-      const cw = canvas.width, ch = canvas.height;
-      const escala = Math.max(cw / img.naturalWidth, ch / img.naturalHeight); // "cover"
-      const w = img.naturalWidth * escala, h = img.naturalHeight * escala;
-      const foco = S.frames.foco ?? 0.5; // ponto da imagem que fica na tela quando o corte é lateral
-      const x = Math.min(0, Math.max(cw - w, cw / 2 - foco * w));
-      ctx.drawImage(img, x, (ch - h) / 2, w, h);
-      desenhado = j;
-    }
+    const objetos = [...cena.querySelectorAll(".obj")].map((el) => ({ el, k: (el.className.match(/obj--(\w+)/) || [])[1] }));
+    const TEMPO = { pino: [0.34, 0.47], e1: [0.38, 0.5], e2: [0.41, 0.53], e3: [0.44, 0.56], cel: [0.47, 0.6] };
+    const faixa = (p, a, b) => Math.min(1, Math.max(0, (p - a) / (b - a)));
+    const suave = (t) => t * t * (3 - 2 * t);
+    const mola = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : 1 + 2.4 * Math.pow(t - 1, 3) + 1.4 * Math.pow(t - 1, 2)); // passa um pouco e volta
+    const pino = cena.querySelector(".obj--pino");
+    const estrelas = [...cena.querySelectorAll(".obj--e1, .obj--e2, .obj--e3")];
+    let alvo = 0, atual = -1;
 
     const progresso = () => {
       const r = cine.getBoundingClientRect();
@@ -74,7 +30,7 @@
 
     const atualizarMomentos = (p) => {
       for (const m of momentos) {
-        // no celular alguns momentos têm tempo próprio, para os avisos não cobrirem o pino
+        // no celular alguns momentos têm tempo próprio
         const c = estreito.matches;
         const de = parseFloat((c && m.dataset.deCelular) || m.dataset.de || 0);
         const ate = parseFloat((c && m.dataset.ateCelular) || m.dataset.ate || 1);
@@ -83,19 +39,31 @@
       cine.classList.toggle("andou", p > 0.02);
     };
 
-    const quadro = () => {
-      alvo = progresso() * (total - 1);
-      // suaviza (sensação de filme). Com "reduzir movimento" o quadro segue a rolagem direto, sem arrasto
-      atual = reduzir ? alvo : atual + (alvo - atual) * 0.18;
-      if (Math.abs(alvo - atual) < 0.05) atual = alvo;
-      desenhar(Math.round(atual));
-      atualizarMomentos(atual / (total - 1));
-      requestAnimationFrame(quadro);
+    const aplicar = (p) => {
+      const v = (n) => n.toFixed(4);
+      cine.style.setProperty("--zoom", v(1.12 - 0.12 * suave(faixa(p, 0, 0.62))));
+      cine.style.setProperty("--porta", v(1 - suave(faixa(p, 0.1, 0.3))));
+      cine.style.setProperty("--luz", v(suave(faixa(p, 0.14, 0.36))));
+      cine.classList.toggle("acesa", p >= 0.3);
+      for (const o of objetos) {
+        const t = TEMPO[o.k];
+        if (t) o.el.style.setProperty("--sobe", v(mola(faixa(p, t[0], t[1]))));
+      }
+      if (pino) pino.style.setProperty("--gira", `${(faixa(p, 0.47, 1) * 720).toFixed(1)}deg`);
+      estrelas.forEach((e, i) => e.style.setProperty("--giro", `${((p - 0.5) * (i % 2 ? -50 : 50)).toFixed(1)}deg`));
+      cine.classList.toggle("chama", p >= 0.66 && p < 0.88);
+      atualizarMomentos(p);
     };
 
-    addEventListener("resize", ajustar);
-    ajustar();
-    // o filme só anda quando a pessoa rola, então continua ativo mesmo com "reduzir movimento"
+    const quadro = () => {
+      alvo = progresso();
+      // suaviza a rolagem; com "reduzir movimento" segue direto, sem arrasto
+      const antes = atual;
+      atual = reduzir || atual < 0 ? alvo : atual + (alvo - atual) * 0.16;
+      if (Math.abs(alvo - atual) < 0.0005) atual = alvo;
+      if (atual !== antes) aplicar(atual);
+      requestAnimationFrame(quadro);
+    };
     requestAnimationFrame(quadro);
   }
 
@@ -121,7 +89,8 @@
   const capa = document.querySelector("#inicio");
   let formNaTela = false; // os botões flutuantes se recolhem para não cobrir o "Enviar"
   const aoRolar = () => {
-    topo && topo.classList.toggle("rolou", scrollY > 40);
+    // o topo fica transparente sobre a loja (não cobre o pino nem o celular) e ganha fundo depois dela
+    topo && topo.classList.toggle("rolou", capa ? capa.getBoundingClientRect().bottom < 90 : scrollY > 40);
     whats && whats.classList.toggle("visivel", scrollY > innerHeight * 0.6 && !formNaTela);
     // "Pedir meu raio-x" desce para o lado do WhatsApp quando a capa sai da tela
     const capaAcabou = !capa || capa.getBoundingClientRect().bottom < innerHeight * 0.5;

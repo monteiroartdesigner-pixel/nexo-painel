@@ -7,15 +7,19 @@
   <meta name="description" content="Projeto de 12 meses da NEXO com a CWK: Google com avaliações, site, Instagram, anúncios a partir do dia 31 e o NEXO Prospect. A NEXO traz o cliente e a CWK cuida do caixa.">
   <meta property="og:title" content="Nexo 360 · NEXO + CWK">
   <meta property="og:description" content="Um ano de marketing para a sua empresa. Peça o raio-x grátis da sua empresa no Google.">
-  <meta property="og:image" content="https://nexoprospect.com/nexo360/assets/frames/desktop/f_0160.webp">
+  <meta property="og:image" content="https://nexoprospect.com/nexo360/assets/og-nexo360.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
   <meta property="og:url" content="https://nexoprospect.com/nexo360/">
   <link rel="canonical" href="https://nexoprospect.com/nexo360/">
-  <meta name="theme-color" content="#07090E">
+  <meta name="theme-color" content="#1B3A8A">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@500;600;700&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="preload" as="image" href="assets/frames/desktop/f_0001.webp">
-  <link rel="stylesheet" href="estilo.css?v=14">
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@500;600;700;800&family=Poppins:wght@400;500;600&family=Fraunces:opsz,wght@9..144,600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="estilo.css?v=47">
+  <link rel="stylesheet" href="busca.css?v=16">
+  <link rel="stylesheet" href="animados.css?v=4">
 </head>
 <body>
 
@@ -23,10 +27,9 @@
 
 <header class="topo">
   <a href="#inicio" class="marca" aria-label="Nexo 360, início">
-    <img class="marca-logo" src="assets/nexo-logo-160.webp" alt="" width="160" height="160">
+    <img class="marca-logo" src="assets/nexo-logo-sem-fundo.webp" alt="" width="364" height="388">
     <span class="marca-bloco">
-      <span class="marca-texto" translate="no">Nexo 360</span>
-      <span class="marca-sub" translate="no">NEXO em parceria com a CWK</span>
+      <span class="marca-sub" translate="no">NEXO com a CWK</span>
     </span>
   </a>
   <nav class="menu" aria-label="Seções">
@@ -39,49 +42,141 @@
 
 <main>
 
-  <section id="inicio" class="cine" style="--altura: 440vh" aria-label="Abertura">
+  <section id="inicio" class="cine cine--busca" style="--altura: 640vh" aria-label="Abertura">
     <div class="cine-palco">
-      <canvas class="cine-canvas" aria-hidden="true"></canvas>
-      <div class="cine-vinheta"></div>
-      <img class="cine-onca" src="assets/onca-marca.webp" alt="" aria-hidden="true" width="535" height="401">
+      <p class="so-leitor">Animação: ao rolar, a busca pelo nome de uma empresa vai ganhando fotos, avaliações, site, Instagram e WhatsApp.</p>
 
-      <div class="momento momento--ficha" data-de="0" data-ate="0.3">
+      <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+        <defs>
+          <symbol id="i-estrela" viewBox="0 0 24 24"><path d="M12 2.2l2.9 6.2 6.8.8-5 4.7 1.3 6.7L12 17.1 6 20.6l1.3-6.7-5-4.7 6.8-.8z"/></symbol>
+          <symbol id="i-lupa" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></symbol>
+          <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></symbol>
+          <symbol id="i-tel" viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></symbol>
+          <symbol id="i-rota" viewBox="0 0 24 24"><path d="M4 11.5 20 4l-7.5 16-2-6.5z"/></symbol>
+          <symbol id="i-globo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.7 5.6 3.7 9S14.5 18.4 12 21c-2.5-2.6-3.7-5.6-3.7-9S9.5 5.6 12 3z"/></symbol>
+          <symbol id="i-zap" viewBox="0 0 24 24"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19.1Z"/><path d="M9 9.2c.4 2.6 2.2 4.6 5.8 5.8l1.2-1.4-2-1-1 .7c-.8-.4-1.5-1.1-1.9-1.9l.7-1-1-2z"/></symbol>
+          <symbol id="i-insta" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.3" cy="6.7" r=".9"/></symbol>
+          <symbol id="i-pino" viewBox="0 0 24 24"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12Z"/><circle cx="12" cy="10" r="2.6"/></symbol>
+          <symbol id="i-ok" viewBox="0 0 24 24"><path d="M12 1.8l2.6 1.7 3.1-.2 1.2 2.9 2.7 1.5-.6 3.1 1.5 2.7-2 2.3.1 3.1-3 .9-1.6 2.7L12 20.6 9.4 22.2l-1.6-2.7-3-.9.1-3.1-2-2.3 1.5-2.7-.6-3.1 2.7-1.5 1.2-2.9 3.1.2z"/><path d="m8.4 12.2 2.4 2.4 4.8-5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+          <linearGradient id="fio-grad" x1="0" x2="1"><stop offset="0" stop-color="#2E55C9"/><stop offset="1" stop-color="#C9A24A"/></linearGradient>
+        </defs>
+      </svg>
+
+      <div class="busca" aria-hidden="true">
+        <div class="b-sol"></div>
+        <svg class="b-aneis" viewBox="-500 -500 1000 1000">
+          <g class="gira">
+            <circle r="470" class="marca"/><circle r="390"/><circle r="310"/><circle r="230"/>
+            <circle r="310" class="ouro" stroke-dasharray="1.2 3000" pathLength="1000"/>
+          </g>
+        </svg>
+        <div class="b-sombra"></div>
+        <p class="b-titulo" data-t="0.44,0.52" translate="no">NEXO <span>360</span></p>
+
+        <svg class="b-fios" aria-hidden="true">
+          <path class="fio" data-fio="google" pathLength="1"/><path class="fio" data-fio="aval" pathLength="1"/>
+          <path class="fio" data-fio="site" pathLength="1"/><path class="fio" data-fio="whats" pathLength="1"/>
+          <path class="fio" data-fio="insta" pathLength="1"/>
+          <circle class="fio-ponto" data-ponto="google" r="5"/><circle class="fio-ponto" data-ponto="aval" r="5"/>
+          <circle class="fio-ponto" data-ponto="site" r="5"/><circle class="fio-ponto" data-ponto="whats" r="5"/>
+          <circle class="fio-ponto" data-ponto="insta" r="5"/>
+        </svg>
+
+        <div class="b-cam">
+          <div class="fone">
+            <div class="tela">
+              <span class="ilha"></span>
+              <div class="barra-s"><span>9:41</span><i><span>5G</span><b></b></i></div>
+
+              <div class="pesq" data-t="0,0.01">
+                <svg viewBox="0 0 24 24"><use href="#i-lupa"/></svg>
+                <span class="pesq-txt" data-digita></span>
+                <span class="pesq-ir"><svg viewBox="0 0 24 24" style="fill:none"><use href="#i-lupa"/></svg></span>
+              </div>
+              <div class="abas"><span class="on">Tudo</span><span>Mapas</span><span>Imagens</span><span>Notícias</span></div>
+
+              <div class="res" data-t="0.15,0.22">
+                <div class="fotos">
+                  <div class="foto" data-t="0.43,0.5">
+                    <div class="foto-vazio">Sem fotos<br>do lugar</div>
+                    <div class="cor"><svg viewBox="0 0 160 190" preserveAspectRatio="xMidYMid slice"><rect width="160" height="190" fill="#F3E2B8"/><rect y="120" width="160" height="70" fill="#CBB98F"/><rect x="22" y="46" width="116" height="84" fill="#FFFDF8"/><path d="M14 46h132l-8-24H22z" fill="#1B3A8A"/><path d="M34 22h16l-4 24H30zM66 22h16l-2 24H62zM98 22h16l0 24H96zM130 22h8l8 24h-14z" fill="#6F90EA"/><rect x="38" y="70" width="30" height="60" fill="#6F90EA"/><rect x="82" y="72" width="40" height="34" fill="#DCE7FB"/><circle cx="130" cy="30" r="14" fill="#E9C46A" opacity=".0"/></svg></div>
+                  </div>
+                  <div class="foto" data-t="0.46,0.53"><div class="cor"><svg viewBox="0 0 100 60" preserveAspectRatio="xMidYMid slice"><rect width="100" height="60" fill="#1B3A8A"/><circle cx="26" cy="30" r="14" fill="#E9C46A"/><path d="M0 60 40 34l24 18 16-10 20 18z" fill="#6F90EA"/></svg></div></div>
+                  <div class="foto" data-t="0.49,0.56"><div class="cor"><svg viewBox="0 0 100 60" preserveAspectRatio="xMidYMid slice"><rect width="100" height="60" fill="#DCE7FB"/><rect x="14" y="16" width="30" height="34" rx="4" fill="#FFFDF8"/><rect x="52" y="22" width="34" height="28" rx="4" fill="#C9A24A"/><rect x="20" y="22" width="18" height="4" rx="2" fill="#6F90EA"/></svg></div></div>
+                </div>
+
+                <div class="nome-l" data-t="0.56,0.62"><span class="nome">Casa Aurora</span><span class="ok-selo"><svg viewBox="0 0 24 24"><use href="#i-ok"/></svg></span></div>
+                <div class="cat"><span>Loja · Cascavel, PR</span><span class="aberto" data-t="0.55,0.6">· Aberto agora</span></div>
+                <div class="nota">
+                  <div class="estrelas"><span class="estrela" data-t="0.585,0.635"><svg class="base" viewBox="0 0 24 24"><use href="#i-estrela"/></svg><svg class="cheia" viewBox="0 0 24 24"><use href="#i-estrela"/></svg></span><span class="estrela" data-t="0.599,0.649"><svg class="base" viewBox="0 0 24 24"><use href="#i-estrela"/></svg><svg class="cheia" viewBox="0 0 24 24"><use href="#i-estrela"/></svg></span><span class="estrela" data-t="0.613,0.663"><svg class="base" viewBox="0 0 24 24"><use href="#i-estrela"/></svg><svg class="cheia" viewBox="0 0 24 24"><use href="#i-estrela"/></svg></span><span class="estrela" data-t="0.627,0.677"><svg class="base" viewBox="0 0 24 24"><use href="#i-estrela"/></svg><svg class="cheia" viewBox="0 0 24 24"><use href="#i-estrela"/></svg></span><span class="estrela" data-t="0.641,0.6910000000000001"><svg class="base" viewBox="0 0 24 24"><use href="#i-estrela"/></svg><svg class="cheia" viewBox="0 0 24 24"><use href="#i-estrela"/></svg></span></div>
+                  <div class="nota-t" data-t="0.59,0.64"><span class="vazio">Sem avaliações</span><span class="cheio">Avaliações reais</span></div>
+                </div>
+                <div class="acoes-t"><div class="ac" data-chip="ligar" data-t="0.64,0.68"><i><svg viewBox="0 0 24 24"><use href="#i-tel"/></svg></i><span class="ac-n">Ligar</span></div><div class="ac" data-chip="rotas" data-t="0.665,0.705"><i><svg viewBox="0 0 24 24"><use href="#i-rota"/></svg></i><span class="ac-n">Rotas</span></div><div class="ac" data-chip="site" data-t="0.69,0.73"><i><svg viewBox="0 0 24 24"><use href="#i-globo"/></svg></i><span class="ac-n">Site</span></div><div class="ac" data-chip="whatsapp" data-t="0.715,0.755"><i><svg viewBox="0 0 24 24"><use href="#i-zap"/></svg></i><span class="ac-n">WhatsApp</span></div><div class="ac" data-chip="instagram" data-t="0.74,0.78"><i><svg viewBox="0 0 24 24"><use href="#i-insta"/></svg></i><span class="ac-n">Instagram</span></div></div>
+                <div class="avals">
+                  <div class="aval" data-t="0.76,0.82"><i class="av"></i><div><div class="e"><svg viewBox="0 0 24 24"><use href="#i-estrela"/></svg><svg viewBox="0 0 24 24"><use href="#i-estrela"/></svg><svg viewBox="0 0 24 24"><use href="#i-estrela"/></svg><svg viewBox="0 0 24 24"><use href="#i-estrela"/></svg><svg viewBox="0 0 24 24"><use href="#i-estrela"/></svg></div><div class="l"></div><div class="l"></div></div></div>
+                  <div class="aval" data-t="0.79,0.85"><i class="av"></i><div><div class="e"><svg viewBox="0 0 24 24"><use href="#i-estrela"/></svg><svg viewBox="0 0 24 24"><use href="#i-estrela"/></svg><svg viewBox="0 0 24 24"><use href="#i-estrela"/></svg><svg viewBox="0 0 24 24"><use href="#i-estrela"/></svg><svg viewBox="0 0 24 24"><use href="#i-estrela"/></svg></div><div class="l"></div><div class="l"></div></div></div>
+                </div>
+              </div>
+
+              <div class="teclado" data-t="0.14,0.2" data-teclado></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="sat sat--google" data-t="0.5,0.58" data-sat="google" data-chip-de="pino">
+          <span class="sat-i"><svg viewBox="0 0 24 24"><use href="#i-pino"/></svg></span>
+          <span><b>Perfil no Google</b><small>Verificado, com endereço e horário</small></span>
+        </div>
+        <div class="sat sat--aval" data-t="0.6,0.68" data-sat="aval">
+          <div class="e"><svg viewBox="0 0 24 24"><use href="#i-estrela"/></svg><svg viewBox="0 0 24 24"><use href="#i-estrela"/></svg><svg viewBox="0 0 24 24"><use href="#i-estrela"/></svg><svg viewBox="0 0 24 24"><use href="#i-estrela"/></svg><svg viewBox="0 0 24 24"><use href="#i-estrela"/></svg></div>
+          <span><b>Avaliações</b><small>O cliente vê a nota antes de ligar</small></span>
+        </div>
+        <div class="sat sat--site" data-t="0.68,0.76" data-sat="site">
+          <div class="mini"><div class="mini-b"><i></i><i></i><i></i></div><div class="mini-c"></div></div>
+          <span><b>Site da empresa</b><small>Uma página, sempre no ar</small></span>
+        </div>
+        <div class="sat sat--whats" data-t="0.72,0.8" data-sat="whats">
+          <span class="de">WHATSAPP</span>
+          <div class="bolha">Oi, vi vocês no Google. Abrem no sábado?</div>
+          <div class="bolha bolha--eu">Abrimos sim! Das 8h às 13h.</div>
+        </div>
+        <div class="sat sat--insta" data-t="0.76,0.84" data-sat="insta">
+          <span class="anel-i"><i></i></span>
+          <span><b>Instagram ativo</b><small>3 posts por semana e stories</small></span>
+        </div>
+
+        <p class="nota-exemplo">Exemplo ilustrativo</p>
+        <div class="b-vinheta"></div>
+        <div class="b-grao"></div>
+      </div>
+
+      <div class="momento momento--ficha" data-de="0" data-ate="0.14">
         <dl class="ficha painel painel--vidro">
           <div><dt>7 entregas</dt><dd>Google, site, Instagram, anúncios, Prospect, prospecção e relatório</dd></div>
           <div><dt>3 fases</dt><dd>Implantação, gestão e acompanhamento</dd></div>
           <div><dt>2 empresas</dt><dd><span translate="no">NEXO</span> e <span translate="no">CWK</span> no mesmo projeto</dd></div>
         </dl>
       </div>
-      <div class="momento momento--inicio" data-de="0" data-ate="0.3">
+      <div class="momento momento--inicio" data-de="0" data-ate="0.2" data-ate-celular="0.2">
         <div class="painel painel--vidro">
           <span class="rotulo" translate="no">NEXO em parceria com a CWK</span>
           <h1 class="titulo-abertura">Nexo 360: um ano de marketing para a sua empresa</h1>
           <p class="apoio">A NEXO traz o cliente e a CWK cuida do caixa.</p>
         </div>
       </div>
-      <div class="momento" data-de="0.36" data-ate="0.66" data-ate-celular="0.64">
+      <div class="momento" data-de="0.23" data-ate="0.4">
         <div class="painel painel--vidro">
-          <p class="destaque">Google com avaliações, site, Instagram, anúncios e o NEXO Prospect.</p>
+          <p class="destaque">É assim que muita empresa aparece quando o cliente procura.</p>
+          <p class="apoio">Sem fotos, sem nota, sem site e sem um jeito fácil de chamar.</p>
+        </div>
+      </div>
+      <div class="momento" data-de="0.45" data-ate="0.8">
+        <div class="painel painel--vidro">
+          <p class="destaque">Nos primeiros 30 dias, o Google, o site e o Instagram ficam de pé.</p>
           <p class="apoio">O anúncio só liga no dia 31, quando a reputação já está de pé.</p>
         </div>
       </div>
-      <div class="momento momento--avisos" data-de="0.67" data-ate="0.86" data-de-celular="0.67" data-ate-celular="0.86">
-        <ol class="avisos" aria-label="Exemplo do que começa a chegar para a loja">
-          <li class="aviso">
-            <span class="aviso-icone" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12Z"/><circle cx="12" cy="10" r="2.6"/></svg></span>
-            <span class="aviso-texto"><span class="aviso-app">Google · agora</span>Sua loja aparece no mapa para quem busca por perto.</span>
-          </li>
-          <li class="aviso">
-            <span class="aviso-icone" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.3" cy="6.7" r=".9"/></svg></span>
-            <span class="aviso-texto"><span class="aviso-app">Instagram · agora</span>Novo seguidor no perfil da loja.</span>
-          </li>
-          <li class="aviso">
-            <span class="aviso-icone" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19.1Z"/></svg></span>
-            <span class="aviso-texto"><span class="aviso-app">WhatsApp · agora</span>“Oi, vi vocês no Google. Abrem no sábado?”</span>
-          </li>
-        </ol>
-      </div>
-      <div class="momento momento--fim" data-de="0.88" data-ate="1">
+      <div class="momento momento--fim" data-de="0.85" data-ate="1">
         <div class="painel painel--vidro">
           <p class="destaque">Veja como sua empresa aparece hoje no Google.</p>
           <div class="acoes">
@@ -100,21 +195,62 @@
   <section id="entenda" class="secao secao--larga secao--video" aria-labelledby="entenda-titulo">
     <div class="painel painel--cabecalho revelar">
       <h2 id="entenda-titulo">Veja como o Nexo 360 funciona</h2>
-      <p>Vídeo de 1 minuto e 25 segundos, com som e legenda: o que a sua empresa ganha, quem cuida de cada parte e como pedir o raio-x.</p>
+      <p>Vídeo de 1 minuto e 25 segundos, com som: o que a sua empresa ganha, quem cuida de cada parte e como pedir o raio-x.</p>
     </div>
     <div class="video-quadro revelar">
-      <video controls preload="metadata" playsinline poster="assets/video/nexo360-explica-capa.webp?v=3" width="1920" height="1080" aria-label="Vídeo: como o Nexo 360 funciona">
-        <source src="assets/video/nexo360-explica.mp4?v=3" type="video/mp4">
+      <video controls preload="metadata" playsinline poster="assets/video/nexo360-explica-capa.webp?v=4" width="1920" height="1080" aria-label="Vídeo: como o Nexo 360 funciona">
+        <source src="assets/video/nexo360-explica.mp4?v=4" type="video/mp4">
       </video>
       <button type="button" class="video-som" hidden>
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M3 9v6h4l5 4V5L7 9H3zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>
         Ouvir com som
       </button>
     </div>
+      <details class="video-texto">
+        <summary>Ler o que o vídeo diz</summary>
+        <p>Antes de ligar para a sua empresa, o cliente procura no Google. O que ele encontra ali decide se ele liga.</p>
+        <p>Esta página é o Nexo 360: um ano de marketing para empresas locais, feito por duas empresas. A NEXO traz o cliente. A CWK cuida do caixa.</p>
+        <p>Na prática: a sua empresa no Google, com o perfil em ordem e avaliações de clientes reais. Redes com constância, três posts por semana e stories. Um site, e os contatos organizados num sistema, com orçamento e lembrete. E a gente ainda procura, uma por uma, empresas que podem comprar de você.</p>
+        <p>Quem cuida disso é o Ricardo, da NEXO, e é com ele que você fala do começo ao fim. O Rogério, da CWK, é assessor financeiro e entra quando o assunto é dinheiro, caixa e gestão financeira da sua empresa.</p>
+        <p>A ordem importa: primeiro a reputação, depois o anúncio, que só liga no dia 31. Anúncio com nota baixa é pagar para perder cliente. Da nossa parte, tudo isso feito, com um relatório todo mês e uma reunião. Da sua parte: o código do Google, o WhatsApp da empresa, um dia de fotos e um clique para pedir avaliação depois de cada atendimento.</p>
+        <p>O pacote acompanha o momento do seu caixa. Todo mês você vê o que voltou, e o que não funcionar a gente troca.</p>
+        <p>Quer ver como a sua empresa aparece hoje? Peça o raio-x grátis aqui embaixo. A resposta chega no seu WhatsApp.</p>
+      </details>
+  </section>
+
+  <section id="para-quem" class="secao">
+    <div class="secao-grade">
+      <div class="painel revelar">
+        <h2>Para quem é o Nexo 360</h2>
+        <p>Para empresa que já vende, mas que o cliente quase não encontra na internet.</p>
+        <ul class="sinais">
+          <li>Procura o nome da empresa no Google e quase nada aparece</li>
+          <li>Tem poucas avaliações, ou nenhuma</li>
+          <li>Não tem site, ou ninguém acha o que existe</li>
+          <li>Instagram parado, ou sem perfil</li>
+          <li>Vende, mas depende só de indicação</li>
+        </ul>
+        <p class="sinais-fim">Se você se reconhece em dois desses pontos, o raio-x grátis mostra onde a sua empresa está hoje.</p>
+        <p class="acoes"><a class="botao" href="#raio-x">Pedir meu raio-x</a></p>
+      </div>
+    </div>
   </section>
 
   <section id="google" class="secao">
-    <img class="arte arte--direita" src="assets/img/google.webp" alt="" loading="lazy" width="1376" height="768">
+    <div class="figurinhas figurinhas--direita" aria-hidden="true">
+      <div class="anim"><svg viewBox="0 0 400 432" focusable="false">
+        <ellipse class="a-sombra" cx="200" cy="338" rx="46" ry="10" fill="#1B3A8A" opacity=".4"/>
+        <ellipse class="a-onda" cx="200" cy="338" rx="40" ry="10"/><ellipse class="a-onda" cx="200" cy="338" rx="40" ry="10"/>
+        <g class="a-pino"><path d="M200 340 C150 276 112 236 112 176 a88 88 0 1 1 176 0 c0 60 -38 100 -88 164z" fill="#2E55C9"/>
+          <path d="M200 340 C150 276 112 236 112 176 a88 88 0 0 1 60 -83 C 140 130 150 250 200 340z" fill="#1B3A8A" opacity=".45"/>
+          <circle cx="200" cy="176" r="42" fill="#fff"/><path d="M0 -22 L6.5 -7.5 L22 -6 L10.5 4.5 L13.5 20 L0 12 L-13.5 20 L-10.5 4.5 L-22 -6 L-6.5 -7.5Z" transform="translate(200 177) scale(1.5)" fill="#F2B632" stroke="#C98F10" stroke-width="2" stroke-linejoin="round"/>
+          <path d="M140 120 C150 96 172 84 196 82" stroke="#fff" stroke-width="9" stroke-linecap="round" fill="none" opacity=".55"/></g>
+        <g class="a-brilho" transform="translate(300 90)"><path d="M0 -20 L5 -5 L20 0 L5 5 L0 20 L-5 5 L-20 0 L-5 -5Z" fill="#F2B632"/></g>
+        <g class="a-brilho" transform="translate(96 120)"><path d="M0 -14 L3.5 -3.5 L14 0 L3.5 3.5 L0 14 L-3.5 3.5 L-14 0 L-3.5 -3.5Z" fill="#2E55C9"/></g>
+        <g class="a-brilho" transform="translate(318 236)"><path d="M0 -12 L3 -3 L12 0 L3 3 L0 12 L-3 3 L-12 0 L-3 -3Z" fill="#F2B632"/></g>
+        <g transform="translate(90 400)"><g class="a-est"><path d="M0 -22 L6.5 -7.5 L22 -6 L10.5 4.5 L13.5 20 L0 12 L-13.5 20 L-10.5 4.5 L-22 -6 L-6.5 -7.5Z" fill="#F2B632" stroke="#C98F10" stroke-width="2.4" stroke-linejoin="round" transform="scale(1.35)"/><path d="M-6 -6 L-2 -14" stroke="#FFF3C7" stroke-width="3" stroke-linecap="round"/></g></g><g transform="translate(145 400)"><g class="a-est"><path d="M0 -22 L6.5 -7.5 L22 -6 L10.5 4.5 L13.5 20 L0 12 L-13.5 20 L-10.5 4.5 L-22 -6 L-6.5 -7.5Z" fill="#F2B632" stroke="#C98F10" stroke-width="2.4" stroke-linejoin="round" transform="scale(1.35)"/><path d="M-6 -6 L-2 -14" stroke="#FFF3C7" stroke-width="3" stroke-linecap="round"/></g></g><g transform="translate(200 400)"><g class="a-est"><path d="M0 -22 L6.5 -7.5 L22 -6 L10.5 4.5 L13.5 20 L0 12 L-13.5 20 L-10.5 4.5 L-22 -6 L-6.5 -7.5Z" fill="#F2B632" stroke="#C98F10" stroke-width="2.4" stroke-linejoin="round" transform="scale(1.35)"/><path d="M-6 -6 L-2 -14" stroke="#FFF3C7" stroke-width="3" stroke-linecap="round"/></g></g><g transform="translate(255 400)"><g class="a-est"><path d="M0 -22 L6.5 -7.5 L22 -6 L10.5 4.5 L13.5 20 L0 12 L-13.5 20 L-10.5 4.5 L-22 -6 L-6.5 -7.5Z" fill="#F2B632" stroke="#C98F10" stroke-width="2.4" stroke-linejoin="round" transform="scale(1.35)"/><path d="M-6 -6 L-2 -14" stroke="#FFF3C7" stroke-width="3" stroke-linecap="round"/></g></g><g transform="translate(310 400)"><g class="a-est"><path d="M0 -22 L6.5 -7.5 L22 -6 L10.5 4.5 L13.5 20 L0 12 L-13.5 20 L-10.5 4.5 L-22 -6 L-6.5 -7.5Z" fill="#F2B632" stroke="#C98F10" stroke-width="2.4" stroke-linejoin="round" transform="scale(1.35)"/><path d="M-6 -6 L-2 -14" stroke="#FFF3C7" stroke-width="3" stroke-linecap="round"/></g></g>
+      </svg></div>
+    </div>
     <div class="secao-grade">
       <div class="painel revelar">
         <h2>Antes de ligar, o cliente procura sua empresa no Google</h2>
@@ -124,9 +260,27 @@
     </div>
   </section>
 
-  <section id="dupla" class="secao">
-    <img class="arte arte--esquerda" src="assets/img/dupla.webp" alt="" loading="lazy" width="1376" height="768">
+  <section id="dupla" class="secao secao--marinho">
     <div class="secao-grade secao-grade--direita">
+      <div class="dupla-visual" aria-hidden="true">
+        <svg viewBox="0 0 400 340" focusable="false">
+          <defs>
+            <clipPath id="d-cn"><circle cx="92" cy="130" r="66"/></clipPath>
+            <clipPath id="d-cc"><circle cx="308" cy="130" r="66"/></clipPath>
+            <path id="d-arco" d="M92 232 Q200 330 308 232"/>
+          </defs>
+          <circle class="d-anel d-anel--n" cx="92" cy="130" r="74"/><circle class="d-anel d-anel--n" cx="92" cy="130" r="74"/>
+          <circle class="d-anel d-anel--c" cx="308" cy="130" r="74"/><circle class="d-anel d-anel--c" cx="308" cy="130" r="74"/>
+          <g class="d-flut"><image href="assets/equipe/logo-nexo.webp" x="22" y="60" width="140" height="140" clip-path="url(#d-cn)"/><circle cx="92" cy="130" r="66" fill="none" stroke="#6F90EA" stroke-width="4"/></g>
+          <g class="d-flut d-flut--b"><image href="assets/equipe/logo-cwk.webp" x="238" y="60" width="140" height="140" clip-path="url(#d-cc)"/><circle cx="308" cy="130" r="66" fill="none" stroke="#C9A96A" stroke-width="4"/></g>
+          <line class="d-elo" x1="166" y1="130" x2="234" y2="130"/>
+          <g class="d-mais"><circle cx="200" cy="130" r="17" fill="#fff"/><path d="M200 121 V139 M191 130 H209" stroke="#1B3A8A" stroke-width="4" stroke-linecap="round"/></g>
+          <path d="M92 232 Q200 330 308 232" class="d-trilho"/>
+          <circle class="d-moeda" r="13" fill="#F2B632" stroke="#C98F10" stroke-width="3"><animateMotion dur="3.6s" repeatCount="indefinite" keyPoints="0;1;1" keyTimes="0;.8;1" calcMode="linear"><mpath href="#d-arco"/></animateMotion></circle>
+          <text x="92" y="262" text-anchor="middle" class="d-leg d-leg--n">traz o cliente</text>
+          <text x="308" y="262" text-anchor="middle" class="d-leg d-leg--c">cuida do caixa</text>
+        </svg>
+      </div>
       <div class="painel revelar">
         <h2>Duas empresas no mesmo projeto</h2>
         <p>Tem empresa que vende e não sobra nada. Tem empresa com caixa e sem cliente. O Nexo 360 trabalha as duas pontas.</p>
@@ -134,12 +288,12 @@
           <div><dt translate="no">NEXO</dt><dd>Traz o cliente: Google, avaliações, site, Instagram, anúncios, prospecção e o sistema NEXO Prospect.</dd></div>
           <div><dt translate="no">CWK</dt><dd>Cuida do caixa da empresa, para a venda nova virar resultado.</dd></div>
         </dl>
+        <p class="dupla-nota">A NEXO é a parte de marketing e presença digital do ecossistema empresarial da CWK, que também tem contabilidade, ERP próprio, assessoria jurídica e treinamentos.</p>
       </div>
     </div>
   </section>
 
   <section id="entregas" class="secao secao--larga">
-    <img class="arte arte--fundo" src="assets/img/entregas.webp" alt="" loading="lazy" width="1376" height="768">
     <div class="painel painel--largo revelar">
       <h2>O que entra no Nexo 360</h2>
       <ul class="entregas">
@@ -156,7 +310,20 @@
   </section>
 
   <section id="fases" class="secao">
-    <img class="arte arte--esquerda" src="assets/img/fases.webp" alt="" loading="lazy" width="1376" height="768">
+    <div class="figurinhas figurinhas--esquerda" aria-hidden="true">
+      <div class="anim"><svg viewBox="0 0 400 480" focusable="false">
+        <g class="a-cel"><rect x="105" y="50" width="190" height="390" rx="38" fill="#0E1A3C"/><rect x="116" y="61" width="168" height="368" rx="29" fill="#F4F7FF"/>
+          <rect x="172" y="70" width="56" height="14" rx="7" fill="#0E1A3C"/>
+          <rect x="132" y="104" width="136" height="34" rx="17" fill="#fff" stroke="#C9D5F5" stroke-width="2"/><circle cx="150" cy="121" r="6" fill="none" stroke="#6B7595" stroke-width="2"/>
+          <rect class="a-linha" x="132" y="166" width="120" height="14" rx="7" fill="#2E55C9"/><rect class="a-linha" x="132" y="196" width="96" height="12" rx="6" fill="#C9D5F5"/><rect class="a-linha" x="132" y="222" width="110" height="12" rx="6" fill="#C9D5F5"/>
+          <rect x="132" y="262" width="136" height="70" rx="14" fill="#fff" stroke="#E1E8F8" stroke-width="2"/><rect x="144" y="276" width="70" height="10" rx="5" fill="#C9D5F5"/>
+          <g fill="#F2B632"><circle cx="150" cy="312" r="7"/><circle cx="172" cy="312" r="7"/><circle cx="194" cy="312" r="7"/><circle cx="216" cy="312" r="7"/><circle cx="238" cy="312" r="7"/></g>
+          <rect x="132" y="356" width="136" height="42" rx="21" fill="#1B3A8A"/><rect x="156" y="372" width="88" height="10" rx="5" fill="#fff" opacity=".85"/></g>
+        <g class="a-badge"><circle cx="86" cy="150" r="38" fill="#2E55C9"/><path d="M86 176 C72 160 66 152 66 142 a20 20 0 1 1 40 0 c0 10 -6 18 -20 34z" fill="#fff"/><circle cx="86" cy="142" r="7" fill="#2E55C9"/></g>
+        <g class="a-badge"><circle cx="322" cy="250" r="38" fill="#25D366"/><path transform="translate(300 228) scale(1.833)" fill="#fff" d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.3-.15-1.263-.465-2.403-1.485-.888-.795-1.484-1.77-1.66-2.07-.174-.3-.019-.465.13-.615.136-.135.301-.345.451-.523.146-.181.194-.301.297-.496.1-.21.049-.375-.025-.524-.075-.15-.672-1.62-.922-2.206-.24-.584-.487-.51-.672-.51-.172-.015-.371-.015-.571-.015-.2 0-.523.074-.797.359-.273.3-1.045 1.02-1.045 2.475s1.07 2.865 1.219 3.075c.149.18 2.095 3.195 5.076 4.483.709.3 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></g>
+        <g class="a-badge"><circle cx="98" cy="370" r="38" fill="#C9A24A"/><rect x="78" y="350" width="40" height="40" rx="12" fill="none" stroke="#fff" stroke-width="5"/><circle cx="98" cy="370" r="9" fill="none" stroke="#fff" stroke-width="5"/><circle cx="110" cy="358" r="3" fill="#fff"/></g>
+      </svg></div>
+    </div>
     <div class="secao-grade secao-grade--direita">
       <div class="painel revelar">
         <h2>Um ano em três fases</h2>
@@ -170,8 +337,7 @@
     </div>
   </section>
 
-  <section id="momentos" class="secao secao--larga">
-    <img class="arte arte--fundo" src="assets/img/momentos.webp" alt="" loading="lazy" width="1376" height="768">
+  <section id="momentos" class="secao secao--larga secao--marinho">
     <div class="painel painel--largo revelar">
       <h2>Para empresas em três momentos</h2>
       <ul class="momentos">
@@ -184,19 +350,27 @@
   </section>
 
   <section id="nao" class="secao">
-    <img class="arte arte--direita" src="assets/img/nao-fazemos.webp" alt="" loading="lazy" width="1376" height="768">
+    <div class="figurinhas figurinhas--direita" aria-hidden="true">
+      <div class="anim"><svg viewBox="0 0 400 400" focusable="false">
+        <g class="a-mega"><path d="M104 168 L246 100 L246 300 L104 232Z" fill="#2E55C9"/><rect x="82" y="168" width="40" height="64" rx="10" fill="#1B3A8A"/><path d="M130 232 l14 62 a14 14 0 0 0 14 10 h6 a10 10 0 0 0 10 -12 l-12 -52z" fill="#1B3A8A"/><rect x="246" y="92" width="22" height="216" rx="10" fill="#F2B632"/></g>
+        <path class="a-som" d="M290 170 q26 30 0 60" stroke="#2E55C9" stroke-width="8" stroke-linecap="round" fill="none"/><path class="a-som" d="M312 150 q42 50 0 100" stroke="#2E55C9" stroke-width="8" stroke-linecap="round" fill="none"/>
+        <g class="a-proibe"><circle cx="200" cy="200" r="158" fill="none" stroke="#D64545" stroke-width="26"/><path d="M92 92 L308 308" stroke="#D64545" stroke-width="26" stroke-linecap="round"/></g>
+      </svg></div>
+    </div>
     <div class="secao-grade">
       <div class="painel revelar">
         <h2>O que a gente não faz</h2>
         <ul class="nao">
           <li><strong>Disparo em massa.</strong> Cada contato é uma mensagem pessoal, uma por uma.</li>
           <li><strong>Anúncio antes da reputação.</strong> Anúncio com nota baixa é pagar para perder cliente.</li>
+          <li><strong>Prometer nota, ranking ou venda.</strong> Entregamos o trabalho combinado e você acompanha tudo no relatório mensal. O resultado depende também do seu atendimento.</li>
+          <li><strong>Mandar na sua empresa.</strong> A NEXO cuida da presença digital e a CWK do caixa. As decisões do negócio continuam com você.</li>
         </ul>
       </div>
     </div>
   </section>
 
-  <section id="quem" class="secao secao--larga">
+  <section id="quem" class="secao secao--larga secao--marinho">
     <div class="painel painel--cabecalho revelar">
       <h2>Quem faz</h2>
     </div>
@@ -205,25 +379,55 @@
         <img src="assets/equipe/ricardo.webp" alt="Ricardo, da NEXO" loading="lazy" width="928" height="1084">
         <figcaption class="painel">
           <img class="pessoa-logo" src="assets/equipe/logo-nexo.webp" alt="Logo da NEXO" width="160" height="160" loading="lazy">
+          <em class="pessoa-selo">Nexo 360</em>
           <strong>Ricardo · NEXO</strong>
           <span>Google, site, Instagram, anúncios e o NEXO Prospect.</span>
           <a href="https://wa.me/5545988057280" target="_blank" rel="noopener">(45) 98805-7280</a>
         </figcaption>
       </figure>
-      <figure class="pessoa revelar">
+      <figure class="pessoa pessoa--cwk revelar">
         <img src="assets/equipe/rogerio.webp" alt="Rogério, da CWK" loading="lazy" width="895" height="1120">
         <figcaption class="painel">
           <img class="pessoa-logo" src="assets/equipe/logo-cwk.webp" alt="Logo da CWK" width="160" height="160" loading="lazy">
-          <strong>Rogério · CWK</strong>
-          <span>Assessor financeiro: o caixa e a gestão financeira da empresa.</span>
+          <em class="pessoa-selo">Conselheiro CWK</em>
+          <strong>Rogério Carpowiski · CWK</strong>
+          <span>Assessor financeiro e conselheiro: o caixa da empresa e uma visão de fora para as decisões.</span>
           <a href="https://wa.me/5545999124776" target="_blank" rel="noopener">(45) 99912-4776</a>
         </figcaption>
       </figure>
     </div>
   </section>
 
+  <section id="conselheiro" class="secao secao--larga secao--marinho">
+    <div class="painel painel--largo revelar">
+      <div class="cons-cab">
+        <div class="cons-foto" aria-hidden="true"><img src="assets/equipe/rogerio.webp" alt="" width="895" height="1120" loading="lazy"><img class="cons-logo" src="assets/equipe/logo-cwk.webp" alt="" width="160" height="160" loading="lazy"></div>
+        <div>
+          <p class="sobretitulo">Rogério Carpowiski · CWK, junto com o Nexo 360</p>
+          <h2>Conselheiro CWK: uma visão de fora para as decisões da empresa</h2>
+        </div>
+      </div>
+      <p>Enquanto a NEXO traz o cliente, a CWK oferece o Conselheiro CWK, com Rogério Carpowiski. Ele ajuda o dono a enxergar o negócio de cima: números, prioridades e o próximo passo.</p>
+      <ul class="entregas pilares">
+        <li><strong>01 · Direcionamento estratégico</strong><span>Objetivos, prioridades e oportunidades para crescer.</span></li>
+        <li><strong>02 · Inteligência financeira e lucratividade</strong><span>Resultados, custos, endividamento e geração de caixa.</span></li>
+        <li><strong>03 · Gestão e estrutura organizacional</strong><span>Processos, responsabilidades, indicadores e lideranças.</span></li>
+        <li><strong>04 · Inteligência tributária e empresarial</strong><span>Organização tributária, riscos e oportunidades, com especialistas.</span></li>
+        <li><strong>05 · Crescimento e visão de ecossistema</strong><span>Novos negócios, parcerias e sinergias.</span></li>
+      </ul>
+      <ol class="passos passos--linha">
+        <li><strong>Diagnóstico e imersão</strong></li>
+        <li><strong>Visão estratégica</strong></li>
+        <li><strong>Conselho e acompanhamento</strong></li>
+        <li><strong>Evolução e novos horizontes</strong></li>
+      </ol>
+      <p class="nota">O conselheiro orienta e recomenda. Ele não assume a gestão, e as decisões continuam com o dono da empresa.</p>
+      <a class="botao botao--linha" href="https://wa.me/5545999124776?text=Oi%2C%20Rog%C3%A9rio!%20Vi%20o%20Nexo%20360%20e%20quero%20saber%20do%20Conselheiro%20CWK." target="_blank" rel="noopener">Falar com o Rogério no WhatsApp</a>
+    </div>
+  </section>
+
   <section id="raio-x" class="secao secao--contato">
-    <img class="arte arte--fundo arte--suave" src="assets/img/contato.webp" alt="" loading="lazy" width="1376" height="768">
+    <img class="contato-loja" src="assets/cena/loja-aberta-1920.webp" alt="" loading="lazy" width="1920" height="1080">
     <div class="painel painel--form revelar">
       <h2>Peça o raio-x da sua empresa no Google</h2>
       <p>É grátis. A gente procura sua empresa como um cliente procuraria e te mostra pelo WhatsApp o que aparece.</p>
@@ -310,10 +514,11 @@
   Pedir meu raio-x
 </a>
 <a class="whats" target="_blank" rel="noopener" aria-label="Conversar no WhatsApp">
-  <svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M16 3C9 3 3.3 8.6 3.3 15.6c0 2.4.7 4.7 1.9 6.7L3 29l6.9-2.1c1.9 1 4 1.6 6.1 1.6 7 0 12.7-5.6 12.7-12.6S23 3 16 3Zm0 23.1c-1.9 0-3.8-.5-5.4-1.5l-.4-.2-4.1 1.2 1.3-4-.3-.4a10.4 10.4 0 0 1-1.6-5.6C5.5 9.8 10.2 5.2 16 5.2s10.5 4.6 10.5 10.4S21.8 26.1 16 26.1Zm5.8-7.8c-.3-.2-1.9-.9-2.2-1-.3-.1-.5-.2-.7.2-.2.3-.8 1-1 1.2-.2.2-.4.2-.7.1-.3-.2-1.3-.5-2.5-1.6-.9-.8-1.6-1.8-1.7-2.1-.2-.3 0-.5.1-.6l.5-.6.3-.5c.1-.2 0-.4 0-.6l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.2 1.1-1.2 2.8s1.2 3.2 1.4 3.4c.2.2 2.4 3.6 5.7 5 .8.4 1.4.6 1.9.7.8.3 1.6.2 2.2.1.7-.1 1.9-.8 2.2-1.5.3-.7.3-1.4.2-1.5-.1-.2-.3-.3-.6-.4Z"/></svg>
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.3-.15-1.263-.465-2.403-1.485-.888-.795-1.484-1.77-1.66-2.07-.174-.3-.019-.465.13-.615.136-.135.301-.345.451-.523.146-.181.194-.301.297-.496.1-.21.049-.375-.025-.524-.075-.15-.672-1.62-.922-2.206-.24-.584-.487-.51-.672-.51-.172-.015-.371-.015-.571-.015-.2 0-.523.074-.797.359-.273.3-1.045 1.02-1.045 2.475s1.07 2.865 1.219 3.075c.149.18 2.095 3.195 5.076 4.483.709.3 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg>
 </a>
 
-<script src="config.js?v=11"></script>
-<script src="app.js?v=15"></script>
+<script src="config.js?v=20"></script>
+<script src="busca.js?v=2"></script>
+<script src="app.js?v=23"></script>
 </body>
 </html>

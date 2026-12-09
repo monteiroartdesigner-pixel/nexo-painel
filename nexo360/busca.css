@@ -1,0 +1,266 @@
+/* ── Abertura "A busca": o celular monta a presença da empresa na rolagem ─────────────
+   Tudo é código (HTML, CSS e SVG). A rolagem manda: busca.js escreve --t (0 a 1) em cada
+   peça marcada com data-t="de,ate" e o CSS decide o que acontece. Medidas do celular em em:
+   1em = 1/50 da altura do aparelho, então ele escala inteiro com a tela. */
+
+.cine--busca {
+  --ph: min(66svh, 760px);        /* altura do celular */
+  --fx: 64%; --fy: 57%;           /* onde o celular fica no palco */
+  background: #C9DAF6;
+}
+.cine--busca .cine-palco { background: linear-gradient(180deg, #B9CFF3 0%, #CCDBF7 40%, var(--fundo) 100%); }
+
+.busca { position: absolute; inset: 0; perspective: 1700px; perspective-origin: 62% 40%; overflow: hidden; --luz: 0; }
+.b-sol {
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(46% 58% at var(--fx) 46%, rgb(255 246 222 / calc(.3 + var(--luz) * .5)) 0%, rgb(255 244 216 / 0) 70%),
+    radial-gradient(30% 40% at 12% 8%, rgb(255 255 255 / .6) 0%, rgb(255 255 255 / 0) 70%);
+}
+.b-aneis { position: absolute; left: var(--fx); top: var(--fy); width: calc(var(--ph) * 1.9); height: calc(var(--ph) * 1.9); translate: -50% -50%; opacity: .9; pointer-events: none; }
+.b-aneis circle { fill: none; stroke: #1B3A8A; stroke-opacity: .09; stroke-width: 1.2; }
+.b-aneis .gira { transform-origin: 0 0; transform: rotate(var(--giro, 0deg)) scale(var(--esc, .85)); }
+.b-aneis .marca { stroke-opacity: .22; stroke-width: 1.6; stroke-dasharray: 2 10; }
+.b-aneis .ouro { stroke: #C9A24A; stroke-opacity: .5; stroke-width: 2; stroke-dasharray: 1 0; }
+
+.b-sombra { position: absolute; left: var(--fx); top: calc(var(--fy) + var(--ph) * .5); width: calc(var(--ph) * .55); height: calc(var(--ph) * .06); translate: -50% 0; border-radius: 50%; background: rgb(30 40 80 / .28); filter: blur(calc(var(--ph) * .025)); }
+
+/* ── Câmera + celular ───────────────────────────────────────────────────── */
+.b-cam { position: absolute; left: var(--fx); top: var(--fy); transform-style: preserve-3d; will-change: transform; transform-origin: 50% 14%; }
+.fone {
+  font-size: calc(var(--ph) / 50);
+  width: 23.6em; height: 50em; translate: -50% -50%;
+  border-radius: 4.6em; padding: .75em;
+  background: linear-gradient(145deg, #3a4668 0%, #0f1530 38%, #0b1128 62%, #2b3558 100%);
+  box-shadow: 0 0 0 .12em #0A0F22, 0 0 0 .2em rgb(255 255 255 / .22), 0 3.5em 6em -1.5em rgb(20 30 70 / .55), 0 1.4em 2.6em rgb(20 30 70 / .3);
+  position: relative;
+}
+.fone::before, .fone::after { content: ""; position: absolute; width: .32em; background: #1a2342; border-radius: .2em; }
+.fone::before { left: -.3em; top: 9em; height: 3.4em; box-shadow: 0 5em 0 #1a2342; }
+.fone::after { right: -.3em; top: 12em; height: 6em; }
+.tela { position: relative; width: 100%; height: 100%; border-radius: 3.9em; overflow: hidden; background: #F7F9FE; color: #0E1A3C; font-family: var(--fonte-texto); isolation: isolate; }
+.tela::after { /* brilho que passa no vidro com a rolagem */
+  content: ""; position: absolute; inset: 0; z-index: 9; pointer-events: none; border-radius: inherit;
+  background: linear-gradient(112deg, transparent 0%, transparent calc(var(--brilho, -40%) - 16%), rgb(255 255 255 / .34) var(--brilho, -40%), transparent calc(var(--brilho, -40%) + 16%), transparent 100%);
+}
+.ilha { position: absolute; left: 50%; top: 1.15em; translate: -50% 0; width: 7.4em; height: 2.1em; background: #05080f; border-radius: 1.2em; z-index: 8; }
+.barra-s { height: 4.2em; display: flex; justify-content: space-between; align-items: flex-end; padding: 0 2.6em .5em; font-size: 1.15em; font-weight: 600; }
+.barra-s i { font-style: normal; display: flex; gap: .35em; align-items: center; }
+.barra-s b { display: block; width: 1.3em; height: .7em; border-radius: .2em; border: .1em solid currentColor; position: relative; }
+.barra-s b::after { content: ""; position: absolute; inset: .1em; right: .35em; background: currentColor; border-radius: .08em; }
+
+.pesq { margin: .6em 1.3em 0; height: 3.9em; border-radius: 2em; background: #fff; box-shadow: 0 .15em .9em rgb(30 50 110 / .16), 0 0 0 .08em rgb(30 50 110 / .1); display: flex; align-items: center; gap: .8em; padding: 0 1.3em; }
+.pesq svg { width: 1.5em; height: 1.5em; flex: none; stroke: #5b6486; fill: none; stroke-width: 1.8; stroke-linecap: round; }
+.pesq-txt { flex: 1; font-size: 1.45em; font-weight: 500; white-space: nowrap; overflow: hidden; color: #0E1A3C; }
+.pesq-txt::after { content: ""; display: inline-block; width: .09em; height: 1.05em; background: #2E55C9; vertical-align: -.16em; margin-left: .06em; animation: pisca 1s steps(1) infinite; opacity: var(--cursor, 1); }
+@keyframes pisca { 50% { opacity: 0; } }
+.pesq-ir { width: 2.7em; height: 2.7em; border-radius: 50%; background: #1B3A8A; display: grid; place-items: center; scale: calc(1 - .12 * var(--press, 0)); transition: background .2s; }
+.pesq-ir svg { stroke: #fff; width: 1.35em; height: 1.35em; }
+
+.abas { display: flex; gap: 1.3em; padding: 0 1.5em; white-space: nowrap; overflow: hidden; margin-top: 1.2em; font-size: 1.12em; color: #5b6486; border-bottom: .08em solid rgb(30 50 110 / .1); }
+.abas span { padding: .6em 0 .75em; position: relative; }
+.abas .on { color: #1B3A8A; font-weight: 600; }
+.abas .on::after { content: ""; position: absolute; left: 0; right: 0; bottom: -.08em; height: .24em; background: #1B3A8A; border-radius: .2em; }
+
+.res { padding: 1.3em 1.3em 0; opacity: var(--t, 0); translate: 0 calc((1 - var(--t, 0)) * 3em); }
+.fotos { display: grid; grid-template-columns: 1.55fr 1fr; grid-template-rows: 1fr 1fr; gap: .5em; height: 13.2em; border-radius: 1.6em; overflow: hidden; }
+.foto { position: relative; background: #E6EAF4; overflow: hidden; }
+.foto:first-child { grid-row: span 2; }
+.foto::before { /* estado vazio: pontilhado e ícone de câmera */
+  content: ""; position: absolute; inset: .45em; border: .12em dashed #b4bcd2; border-radius: 1.1em; opacity: calc(1 - var(--t, 0));
+}
+.foto .cor { position: absolute; inset: 0; opacity: var(--t, 0); scale: calc(1.25 - .25 * var(--t, 0)); }
+.foto .cor svg { width: 100%; height: 100%; display: block; }
+.foto-vazio { position: absolute; inset: 0; display: grid; place-items: center; font-size: 1.05em; color: #7b84a2; opacity: calc(1 - var(--t, 0) * 1.6); text-align: center; line-height: 1.25; }
+.foto:not(:first-child) .foto-vazio { display: none; }
+
+.nome-l { display: flex; align-items: center; gap: .5em; margin-top: 1em; }
+.nome { white-space: nowrap; font-family: var(--fonte-titulo); font-weight: 800; font-size: 1.85em; letter-spacing: -.01em; line-height: 1.1; color: color-mix(in srgb, #0E1A3C calc(40% + var(--t, 0) * 60%), #8c93ae); }
+.ok-selo { width: 1.55em; height: 1.55em; scale: var(--t, 0); opacity: var(--t, 0); }
+.ok-selo svg { width: 100%; height: 100%; fill: #2E55C9; }
+.cat { font-size: 1.2em; color: #5b6486; margin-top: .25em; display: flex; gap: .5em; flex-wrap: wrap; }
+.cat .aberto { color: #1f8a4c; font-weight: 600; opacity: var(--t, 0); }
+.nota { display: flex; align-items: center; gap: .55em; margin-top: .75em; font-size: 1.15em; height: 1.7em; position: relative; }
+.estrelas { display: flex; gap: .12em; }
+.estrela { position: relative; width: 1.5em; height: 1.5em; }
+.estrela svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.estrela .base { fill: #D5D9E6; }
+.estrela .cheia { fill: #E9A91E; opacity: var(--t, 0); scale: calc(.4 + .6 * var(--t, 0)); transform-origin: 50% 55%; }
+.nota-t { position: relative; color: #5b6486; }
+.nota-t span { transition: none; }
+.nota-t .vazio { opacity: calc(1 - var(--t, 0) * 2); }
+.nota-t .cheio { position: absolute; left: 0; top: 0; white-space: nowrap; opacity: var(--t, 0); color: #0E1A3C; font-weight: 600; }
+
+.acoes-t { display: grid; grid-template-columns: repeat(5, 1fr); gap: .4em; margin-top: 1.3em; }
+.ac { display: grid; justify-items: center; gap: .5em; font-size: 1.02em; color: color-mix(in srgb, #1B3A8A calc(var(--t, 0) * 100%), #98a0b8); }
+.ac i { position: relative; width: 3.7em; height: 3.7em; border-radius: 50%; background: #E9ECF4; display: grid; place-items: center; overflow: hidden; scale: calc(1 + .14 * sin(var(--t, 0) * 180deg)); }
+.ac i::before { content: ""; position: absolute; inset: 0; background: #1B3A8A; opacity: var(--t, 0); }
+.ac svg { position: relative; width: 1.7em; height: 1.7em; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; stroke: color-mix(in srgb, #fff calc(var(--t, 0) * 100%), #98a0b8); }
+.ac-n { font-weight: 500; }
+.avals { margin-top: 1.5em; display: grid; gap: 1.1em; }
+.aval { display: grid; grid-template-columns: 3.2em 1fr; gap: .9em; opacity: var(--t, 0); translate: 0 calc((1 - var(--t, 0)) * 1.6em); }
+.aval .av { width: 3.2em; height: 3.2em; border-radius: 50%; }
+.aval:nth-child(1) .av { background: linear-gradient(135deg, #6F90EA, #1B3A8A); }
+.aval:nth-child(2) .av { background: linear-gradient(135deg, #E9C46A, #C9A24A); }
+.aval .e { display: flex; gap: .1em; }
+.aval .e svg { width: 1.15em; height: 1.15em; fill: #E9A91E; }
+.aval .l { height: .62em; border-radius: .4em; background: #DCE1EE; margin-top: .55em; }
+.aval .l:nth-of-type(2) { width: 86%; }
+.aval .l:nth-of-type(3) { width: 58%; }
+
+/* teclado: sai de cena quando a busca é enviada */
+.teclado { position: absolute; left: 0; right: 0; bottom: 0; padding: 1em .7em 1.6em; background: #D3D8E4; display: grid; gap: .7em; z-index: 5; translate: 0 calc(var(--t, 0) * 100%); }
+.tecl-l { display: flex; justify-content: center; gap: .5em; }
+.tecl-l span { height: 3.1em; min-width: 2.15em; flex: 1; max-width: 2.3em; border-radius: .55em; background: #fff; box-shadow: 0 .12em 0 rgb(30 40 80 / .28); display: grid; place-items: center; font-size: 1.15em; color: #1a2342; font-weight: 500; text-transform: uppercase; }
+.tecl-l span.larga { max-width: none; flex: 4; background: #fff; }
+
+/* ── Satélites: cartões que se ligam ao celular por fios ────────────────── */
+.b-fios { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 2; }
+.fio { fill: none; stroke: url(#fio-grad); stroke-width: 2; stroke-linecap: round; filter: drop-shadow(0 0 5px rgb(111 144 234 / .65)); }
+.fio-ponto { fill: #fff; stroke: #2E55C9; stroke-width: 2.4; filter: drop-shadow(0 0 6px rgb(46 85 201 / .8)); }
+.sat {
+  position: absolute; z-index: 3; --t: 0;
+  left: var(--x); top: var(--y);
+  opacity: var(--t);
+  transform: translate(-50%, -50%) translate3d(calc((1 - var(--t)) * var(--dx, 60px)), calc((1 - var(--t)) * var(--dy, 40px)), 0) scale(calc(.78 + .22 * var(--t)));
+  filter: blur(calc((1 - var(--t)) * 10px));
+  background: rgb(255 253 248 / .92); border: 1px solid rgb(60 44 26 / .1); border-radius: 20px;
+  box-shadow: 0 22px 50px -12px rgb(20 30 80 / .3), 0 2px 6px rgb(20 30 80 / .08);
+  backdrop-filter: blur(14px);
+  padding: 14px 18px 14px 14px; display: flex; align-items: center; gap: 13px;
+  font-size: clamp(12.5px, min(1.05vw, 1.9vh), 16px); line-height: 1.3; color: #0E1A3C; width: max-content; max-width: 22em;
+}
+.sat > .flut { display: contents; }
+.sat-i { flex: none; width: 3em; height: 3em; border-radius: 1em; background: #1B3A8A; display: grid; place-items: center; }
+.sat-i svg { width: 1.6em; height: 1.6em; fill: none; stroke: #fff; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.sat b { display: block; font-family: var(--fonte-titulo); font-weight: 700; font-size: 1.12em; }
+.sat small { display: block; color: #4F5572; font-size: .92em; margin-top: .1em; }
+.sat--google { --x: 40%; --y: 19%; --dx: -70px; --dy: 30px; }
+.sat--aval { --x: 89%; --y: 41%; --dx: 70px; --dy: 20px; flex-direction: column; align-items: flex-start; gap: 6px; padding: 14px 18px; }
+.sat--aval .e { display: flex; gap: 3px; }
+.sat--aval .e svg { width: 1.7em; height: 1.7em; fill: #E9A91E; }
+.sat--site { --x: 88%; --y: 20%; --dx: 60px; --dy: -40px; flex-direction: column; align-items: stretch; gap: 8px; padding: 10px 12px 12px; width: 16.5em; }
+.mini { border-radius: 10px; overflow: hidden; background: #fff; box-shadow: inset 0 0 0 1px rgb(30 50 110 / .12); }
+.mini-b { display: flex; gap: 4px; padding: 6px 8px; background: #E9ECF4; }
+.mini-b i { width: 7px; height: 7px; border-radius: 50%; background: #b4bcd2; }
+.mini-c { height: 5.2em; background: linear-gradient(135deg, #6F90EA 0%, #1B3A8A 100%); position: relative; }
+.mini-c::before { content: ""; position: absolute; left: 10px; top: 12px; width: 52%; height: 9px; border-radius: 6px; background: rgb(255 255 255 / .9); box-shadow: 0 16px 0 -2px rgb(255 255 255 / .5), 0 30px 0 -3px rgb(255 255 255 / .35); }
+.mini-c::after { content: ""; position: absolute; right: 10px; bottom: 10px; width: 34%; height: 16px; border-radius: 9px; background: #E9C46A; }
+.sat--insta { --x: 88%; --y: 70%; --dx: 70px; --dy: 40px; }
+.anel-i { flex: none; width: 3.4em; height: 3.4em; border-radius: 50%; padding: .2em; background: conic-gradient(from 200deg, #6F90EA, #C9A24A, #6F90EA); }
+.anel-i i { display: block; width: 100%; height: 100%; border-radius: 50%; background: #fff; border: .18em solid #fff; background-image: linear-gradient(135deg, #DCE7FB, #1B3A8A); }
+.sat--whats { --x: 35%; --y: 37%; --dx: -70px; --dy: 30px; flex-direction: column; align-items: flex-start; gap: 7px; padding: 12px 16px 12px 14px; max-width: 18em; }
+.bolha { background: #E8EEFC; border-radius: 14px 14px 14px 4px; padding: 9px 12px; color: #0E1A3C; }
+.bolha--eu { align-self: flex-end; background: #1B3A8A; color: #fff; border-radius: 14px 14px 4px 14px; }
+.sat--whats .de { font-size: .85em; font-weight: 600; color: #2E55C9; letter-spacing: .02em; }
+.flut-a { animation: flutua 5.5s ease-in-out infinite; }
+@keyframes flutua { 50% { translate: 0 -7px; } }
+.sat--site .flut-a, .sat--aval .flut-a { animation-delay: -2s; }
+.sat--whats .flut-a { animation-delay: -3.5s; }
+.sat { animation: none; }
+.sat > * { animation: flutua 6s ease-in-out infinite; }
+.sat--aval > * { animation-delay: -2s; } .sat--insta > * { animation-delay: -3s; } .sat--whats > * { animation-delay: -1s; } .sat--site > * { animation-delay: -4s; }
+
+.b-grao { position: absolute; inset: 0; pointer-events: none; opacity: .16; mix-blend-mode: multiply; z-index: 6;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .1  0 0 0 0 .12  0 0 0 0 .2  0 0 0 .55 0'/></filter><rect width='160' height='160' filter='url(%23n)'/></svg>"); }
+.b-vinheta { position: absolute; inset: 0; pointer-events: none; z-index: 6; background: radial-gradient(120% 95% at 55% 48%, transparent 58%, rgb(27 58 138 / .1) 100%); }
+.so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.nota-exemplo { position: absolute; z-index: 4; left: var(--fx); top: calc(var(--fy) + var(--ph) * .52); translate: -50% 0; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #5b6486; opacity: .85; white-space: nowrap; }
+
+/* textos: o painel de cada momento fica à esquerda, ao lado do celular */
+.cine--busca .momento { max-width: min(560px, 44vw); }
+.cine--busca .momento--ficha { max-width: min(600px, 44vw); }
+.cine--busca .momento--fim { max-width: min(520px, 44vw); }
+
+/* celular em pé / telas estreitas: o aparelho sobe, o texto desce */
+@media (max-width: 860px), (max-aspect-ratio: 4/5) {
+  .cine--busca { --ph: min(48svh, 480px); --fx: 50%; --fy: 45%; }
+  .b-aneis { width: calc(var(--ph) * 2.3); height: calc(var(--ph) * 2.3); }
+  .cine--busca .momento, .cine--busca .momento--ficha, .cine--busca .momento--fim { max-width: none; inset: auto var(--gutter) max(4.5vh, 40px); }
+  .cine--busca .momento .painel { padding: 18px 20px; }
+  .cine--busca .titulo-abertura { font-size: clamp(24px, 6.6vw, 36px); }
+  .cine--busca .destaque { font-size: clamp(19px, 5.3vw, 26px); }
+  .sat { font-size: 11.5px; padding: 9px 11px 9px 9px; gap: 9px; border-radius: 15px; }
+  .sat--google { --x: 33%; --y: 17%; } .sat--site { display: none; } .sat small { display: none; }
+  .sat--aval { --x: 74%; --y: 28%; padding: 9px 11px; } .sat--insta { --x: 70%; --y: 55%; }
+  .sat--whats { --x: 27%; --y: 41%; max-width: 12em; }
+  .nota-exemplo { display: none; }
+  .b-fios { display: none; }
+}
+@media (max-width: 860px) and (max-height: 700px) { .cine--busca { --ph: 52svh; } }
+
+@media (prefers-reduced-motion: reduce) { .sat > *, .pesq-txt::after { animation: none; } }
+
+/* ficha rola por dentro da tela */
+.res { position: relative; }
+.fio-ponto { opacity: 0; }
+.cine--busca.andou .cine-dica { opacity: 0; }
+
+/* título NEXO 360 acima do celular */
+.b-titulo { position: absolute; z-index: 4; left: var(--fx); top: calc(var(--fy) - var(--ph) * .5 - 9.5svh); translate: -50% 0; margin: 0; white-space: nowrap;
+  font-family: var(--fonte-titulo); font-weight: 800; font-size: clamp(30px, 6.4svh, 64px); letter-spacing: .06em; line-height: 1; color: #1B3A8A;
+  text-shadow: 0 2px 0 rgb(255 255 255 / .6), 0 10px 30px rgb(27 58 138 / .25); }
+.b-titulo span { color: #C9A24A; }
+@media (max-width: 860px), (max-aspect-ratio: 4/5) { .b-titulo { top: calc(var(--fy) - var(--ph) * .5 - 8svh); font-size: clamp(26px, 5.4svh, 40px); } }
+.cine--busca .momento--ficha { max-width: min(560px, 40vw); } .cine--busca .ficha > div { padding: 0 12px; } .cine--busca .ficha dt { font-size: clamp(17px,1.4vw,22px); }
+
+/* telas baixas (notebook 1280x720): cartões mais para baixo do topo e painel de texto mais rente ao fundo */
+@media (max-height: 800px) and (min-width: 861px) {
+  .cine--busca .momento { inset-block-end: max(4.5vh, 32px); }
+  .sat--site { --y: 28%; } .sat--aval { --y: 43%; } .sat--google { --y: 21%; } .sat--whats { --y: 31%; }
+  .sat--whats { gap: 4px; padding: 9px 13px; } .sat--whats .bolha { padding: 6px 10px; }
+  .cine--busca .painel { padding: 20px 24px; }
+}
+
+/* ficha do topo: três colunas niveladas (título e texto alinhados pela mesma linha) */
+.cine--busca .ficha { align-items: stretch; }
+.cine--busca .ficha > div { display: grid; grid-template-rows: auto 1fr; align-content: start; row-gap: 6px; min-width: 0; }
+.cine--busca .ficha dt { white-space: nowrap; line-height: 1.15; }
+.cine--busca .ficha dd { margin: 0; font-size: 12.5px; line-height: 1.4; }
+.cine--busca .ficha dt { font-size: clamp(15px, 1.25vw, 19px); } .cine--busca .ficha > div { padding: 0 10px; } .cine--busca .ficha > div:first-child { padding-left: 14px; }
+
+/* celular estreito: teclado e barra cabem inteiros dentro da tela do celular */
+.tecl-l span { min-width: 0; }
+@media (max-width: 860px) {
+  .teclado { padding: .7em .5em 1.3em; gap: .5em; }
+  .tecl-l { gap: .3em; }
+  .tecl-l span { height: 2.6em; font-size: .95em; max-width: 2.2em; }
+  .pesq { margin: .5em 1em 0; padding: 0 .9em; gap: .6em; }
+  .pesq-txt { font-size: 1.15em; }
+  .pesq-ir { width: 2.4em; height: 2.4em; }
+  .abas { gap: .9em; padding: 0 1.1em; font-size: 1em; }
+}
+@media (max-width: 860px) { .cine--busca { --ph: min(43svh, 440px); --fy: 43%; } }
+
+/* celular estreito: os cinco botões cabem na tela do celular; a dica de rolagem sai (cruzava o texto) */
+@media (max-width: 860px) {
+  .acoes-t { gap: .2em; margin-top: 1em; }
+  .ac { font-size: .82em; min-width: 0; }
+  .ac i { width: 3.3em; height: 3.3em; }
+  .ac-n { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .92em; }
+  .cine--busca .cine-dica { display: none; }
+}
+
+/* celular: o aparelho vai para a esquerda e os cartões formam uma coluna à direita, sem cobrir o celular nem o título */
+@media (max-width: 860px), (max-aspect-ratio: 4/5) {
+  .cine--busca { --fx: 33%; --fy: 43%; }
+  .b-titulo { left: 50%; }
+  .sat { max-width: 150px; font-size: 11px; }
+  .sat--google { --x: 77%; --y: 25%; } .sat--aval { --x: 77%; --y: 38%; }
+  .sat--whats { --x: 77%; --y: 52%; max-width: 150px; } .sat--insta { --x: 77%; --y: 66%; }
+  .sat--whats .bolha, .sat--whats p { font-size: 10.5px; }
+}
+
+/* computador: o título sai de cena quando os cartões chegam, para nada ficar por cima de nada */
+@media (min-width: 861px) and (min-aspect-ratio: 4/5) { .b-titulo { opacity: calc(1 - var(--t, 0)); } }
+
+/* tela do celular: nada passa da borda (busca e botões cabem em qualquer tamanho) */
+.pesq-txt { font-size: 1.25em; }
+.acoes-t { gap: .25em; }
+.ac { min-width: 0; font-size: .9em; }
+.ac-n { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .95em; }
+.ac i { width: 3.4em; height: 3.4em; }
+
+/* ficha do topo: títulos com folga em cada coluna */
+.cine--busca .ficha dt { font-size: clamp(12.5px, .92vw, 15px); letter-spacing: 0; }
+.cine--busca .ficha > div { padding: 0 16px; }

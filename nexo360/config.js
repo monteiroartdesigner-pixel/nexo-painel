@@ -19,10 +19,4 @@ window.SITE = {
     login: "https://powderblue-fish-614576.hostingersite.com/login",
   },
 
-  frames: {
-    total: 160,
-    foco: 0.61, // a loja e o pino ficam um pouco à direita do centro
-    desktop: "assets/frames/desktop/f_{n}.webp",
-    mobile: "assets/frames/mobile/f_{n}.webp",
-  },
 };
