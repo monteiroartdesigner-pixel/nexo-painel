@@ -112,6 +112,34 @@
     }
   };
 
+  // celular: os cartões formam uma coluna à direita, empilhada pela altura real de cada um (nada fica por cima de nada)
+  const empilhar = () => {
+    const ordem = ["google", "aval", "whats", "insta"].map((k) => cine.querySelector(`[data-sat="${k}"]`)).filter(Boolean);
+    if (!estreito.matches) {
+      for (const s of sats) { s.style.removeProperty("--x"); s.style.removeProperty("--y"); s.style.removeProperty("max-width"); }
+      return;
+    }
+    const base = busca.getBoundingClientRect();
+    const f = fone.getBoundingClientRect();
+    const larg = Math.min(172, base.width - (f.right - base.left) + 16);
+    ordem.forEach((s) => (s.style.maxWidth = larg + "px"));
+    const alturas = ordem.map((s) => s.offsetHeight);
+    const total = alturas.reduce((x, y) => x + y, 0);
+    const topo = f.top - base.top + 4, livre = f.height - 8;
+    const gap = Math.max(6, Math.min(16, (livre - total) / Math.max(1, ordem.length - 1)));
+    let y = topo;
+    ordem.forEach((s, i) => {
+      const w = Math.min(s.offsetWidth, larg);
+      s.style.setProperty("--x", `${(base.width - 12 - w / 2).toFixed(1)}px`);
+      s.style.setProperty("--y", `${(y + alturas[i] / 2).toFixed(1)}px`);
+      y += alturas[i] + gap;
+    });
+  };
+  addEventListener("resize", empilhar);
+  addEventListener("load", empilhar);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(empilhar);
+  empilhar();
+
   const quadro = () => {
     alvoP = progresso();
     const antes = atual;

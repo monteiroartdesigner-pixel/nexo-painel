@@ -50,8 +50,8 @@
 
 /* celular em pé: os itens ficam menores, no canto de cima */
 @media (max-width: 860px) {
-  .figurinhas--direita .anim, .figurinhas--esquerda .anim { top: 82px; translate: 0; right: 4vw; left: auto; width: 112px; aspect-ratio: 1 / 1.1; }
-  .figurinhas--esquerda .anim { aspect-ratio: 1 / 1.2; width: 100px; }
+  .figurinhas--direita .anim, .figurinhas--esquerda .anim { top: 26px; translate: -50% 0; left: 50%; right: auto; width: min(76vw, 300px); aspect-ratio: 1 / 1.1; }
+  .figurinhas--esquerda .anim { aspect-ratio: 1 / 1.2; }
 }
 
 /* "reduzir movimento": continuam mexendo, mas bem mais devagar e só nestes enfeites */
@@ -61,8 +61,7 @@
 
 /* celular: enfeites pequenos no respiro de cima da seção, sem encostar no painel de texto */
 @media (max-width: 860px) {
-  .figurinhas--direita .anim, .figurinhas--esquerda .anim { top: 12px; width: 84px; }
-  .figurinhas--esquerda .anim { width: 76px; }
+  .secao:has(.figurinhas .anim) { padding-top: calc(26px + min(76vw, 300px) * 1.2 + 28px); }
 }
 
 .a-cursor { animation: a-pisca 1s steps(2, start) infinite; }

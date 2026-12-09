@@ -523,3 +523,20 @@ p { margin: 0 0 1em; color: var(--texto-suave); text-wrap: pretty; }
 
 /* contraste do sobretítulo sobre o painel azul */
 .secao--marinho .sobretitulo, .secao--marinho .cons-cab .sobretitulo { color: #B9CCFA; }
+
+/* ── Celular: letra mais firme e legível, margens com mais respiro ─────── */
+@media (max-width: 860px) {
+  :root { --texto-suave: #363D5C; }
+  body { font-weight: 500; font-size: 17px; line-height: 1.6; }
+  .marca-sub { font-size: 13.5px; font-weight: 600; }
+  .rotulo { font-size: 13.5px; font-weight: 600; }
+  .sobretitulo { font-size: 14px; }
+  .pessoa-selo { font-size: 12.5px; }
+  .momentos li::before { font-size: 14px; }
+  .campo label { font-size: 15px; font-weight: 600; }
+  .ficha dd, .nota, .meta { font-size: 16px; }
+  .d-leg { font-size: 21px; font-weight: 600; }
+  .pessoa figcaption span { font-size: 16px; }
+  .video-texto summary { font-size: 16px; }
+}
+@media (max-width: 560px) { :root { --gutter: 20px; } }
