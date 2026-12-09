@@ -137,3 +137,44 @@ body {
 .secao--contato > .helice { -webkit-mask-image: linear-gradient(transparent, #000 16%, #000 90%, transparent); mask-image: linear-gradient(transparent, #000 16%, #000 90%, transparent); }
 @media (max-width: 860px) { .luz-base { height: 340px; } }
 #raio-x.tem-helice .painel--form { background: rgb(9 12 22 / .95); border: 1px solid rgb(205 214 232 / .18); }
+
+/* ── Celular realista: titânio, borda de vidro, botões, câmera e reflexo ── */
+.fone {
+  padding: .98em; border-radius: 4.75em;
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / .42) 0, transparent .5%, transparent 99.4%, rgb(255 255 255 / .3) 100%),
+    linear-gradient(90deg, #E4E9F2 0, #8F98A9 .7%, #3B4251 1.6%, #A9B2C2 2.7%, #4A5263 4%, #4A5263 96%, #9AA3B4 97.3%, #343B49 98.4%, #7F889A 99.3%, #DDE3EC 100%);
+  box-shadow:
+    0 0 0 .07em #0B0E15,
+    .42em .16em 0 -.06em #2A303D,          /* a espessura do aparelho */
+    .52em .2em 0 -.1em #8A93A5,
+    -.9em 0 2.6em -.4em rgb(88 130 255 / .55),  /* a luz azul batendo na lateral */
+    0 4.5em 6em -1.8em rgb(0 0 0 / .85),
+    0 1.2em 2.4em -.4em rgb(0 0 0 / .55);
+}
+.tela { border-radius: 3.78em; box-shadow: 0 0 0 .6em #020305, 0 0 0 .67em rgb(255 255 255 / .2); }
+.tela::after {
+  background:
+    linear-gradient(112deg, transparent calc(var(--brilho, -40%) - 16%), rgb(255 255 255 / .34) var(--brilho, -40%), transparent calc(var(--brilho, -40%) + 16%)),
+    linear-gradient(116deg, rgb(255 255 255 / .2) 0%, rgb(255 255 255 / .05) 27%, transparent 27.3%),
+    linear-gradient(296deg, rgb(120 156 255 / .13) 0%, transparent 24%);
+  box-shadow: inset 0 0 .5em rgb(10 16 36 / .28), inset 0 0 .08em .08em rgb(0 0 0 / .35);
+}
+/* botões laterais de metal */
+.fone::before, .fone::after { width: .34em; background: linear-gradient(90deg, #C9D0DC, #4B5364 55%, #1F2531); }
+.fone::before { left: -.32em; top: 8.2em; height: 2.1em; border-radius: .22em 0 0 .22em; box-shadow: none; }
+.fone::before { height: 11.8em; -webkit-mask-image: linear-gradient(#000 0 2em, transparent 2em 3.8em, #000 3.8em 7.4em, transparent 7.4em 8.2em, #000 8.2em); mask-image: linear-gradient(#000 0 2em, transparent 2em 3.8em, #000 3.8em 7.4em, transparent 7.4em 8.2em, #000 8.2em); }
+.fone::after { right: -.7em; top: 13em; height: 6.6em; border-radius: 0 .22em .22em 0; background: linear-gradient(270deg, #C9D0DC, #4B5364 55%, #1F2531); }
+/* ilha com a lente da câmera */
+.ilha { width: 7.8em; height: 2.25em; top: 1.05em; background: #000; box-shadow: 0 0 0 .07em rgb(40 46 60 / .6); }
+.ilha::after {
+  content: ""; position: absolute; right: .5em; top: 50%; translate: 0 -50%; width: 1.15em; height: 1.15em; border-radius: 50%;
+  background: radial-gradient(circle at 36% 34%, rgb(160 190 255 / .95) 0 7%, #1B2C5C 22%, #070B18 52%, #1A1F2C 66%, #05070B 100%);
+}
+/* sinal no topo, barra de início e a tecla de espaço */
+.barra-s i::before { content: ""; width: 1.25em; height: .8em; background: currentColor; -webkit-mask: linear-gradient(90deg, #000 0 18%, transparent 18% 27%, #000 27% 45%, transparent 45% 54%, #000 54% 72%, transparent 72% 82%, #000 82%); mask: linear-gradient(90deg, #000 0 18%, transparent 18% 27%, #000 27% 45%, transparent 45% 54%, #000 54% 72%, transparent 72% 82%, #000 82%); clip-path: polygon(0 68%, 100% 0, 100% 100%, 0 100%); }
+.barra-inicio { position: absolute; left: 50%; bottom: .65em; translate: -50% 0; width: 8.4em; height: .4em; border-radius: 1em; background: #0A0F1E; z-index: 8; }
+.tecl-l span.larga::after { content: "espaço"; text-transform: none; font-size: .86em; color: #3A4256; }
+/* a barra do topo não pode encostar na ilha */
+.fone .barra-s { font-size: 1.05em; padding: 0 1.75em .5em 2.1em; }
+.fone .barra-s i > span { display: none; }
