@@ -43,6 +43,8 @@
 
   const ligar = (p) => {
     for (const o of alvos) o.el.style.setProperty("--t", suave(faixa(p, o.a, o.b)).toFixed(4));
+    // no celular o aparelho começa no meio e só vai para o lado quando os cartões chegam
+    cine.style.setProperty("--meio", (1 - suave(faixa(p, 0.38, 0.5))).toFixed(4));
     for (const s of sats) {
       const [a, b] = s.dataset.t.split(",").map(Number);
       s.style.setProperty("--t", mola(faixa(p, a, b)).toFixed(4));
@@ -121,7 +123,8 @@
     }
     const base = busca.getBoundingClientRect();
     const f = fone.getBoundingClientRect();
-    const larg = Math.min(172, base.width - (f.right - base.left) + 16);
+    const direita = base.width * 0.33 + f.width / 2; // onde a borda do aparelho fica quando os cartões entram
+    const larg = Math.min(172, base.width - direita + 16);
     ordem.forEach((s) => (s.style.maxWidth = larg + "px"));
     const alturas = ordem.map((s) => s.offsetHeight);
     const total = alturas.reduce((x, y) => x + y, 0);

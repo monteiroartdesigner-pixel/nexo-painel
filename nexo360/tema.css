@@ -1,0 +1,139 @@
+/* ── Padrão NEXO: preto, azul royal, branco e aço escovado ─────────────────
+   Carregado por último: só troca cores e superfícies, o layout é o mesmo. */
+:root {
+  --fundo: #05060B;
+  --fundo-2: #0A0E1A;
+  --texto: #F5F7FB;
+  --texto-suave: #BCC4D6;
+  --acento: #4D78F2;
+  --acento-forte: #93ADFF;
+  --marinho: #1D46C4;                 /* azul royal */
+  --linha: rgb(205 214 232 / .14);
+  --painel: rgb(14 18 31 / .8);
+  --sombra: 0 24px 60px rgb(0 0 0 / .55), inset 0 1px 0 rgb(255 255 255 / .07);
+  --cinza: #C3C7CE;
+  color-scheme: dark;
+}
+html { color-scheme: dark; background: var(--fundo); }
+
+/* granulado leve no site todo, o mesmo da hélice */
+body::after { opacity: .085; }
+
+/* ── Fundo das seções: preto com luz azul em degradê ───────────────────── */
+body {
+  background:
+    radial-gradient(60% 22% at 88% 12%, rgb(29 70 196 / .30), transparent 70%),
+    radial-gradient(55% 18% at 6% 38%, rgb(29 70 196 / .24), transparent 70%),
+    radial-gradient(60% 20% at 92% 64%, rgb(77 120 242 / .18), transparent 70%),
+    radial-gradient(60% 18% at 10% 90%, rgb(29 70 196 / .22), transparent 70%),
+    var(--fundo);
+}
+.secao--marinho {
+  --painel: rgb(255 255 255 / .05);
+  background:
+    radial-gradient(75% 55% at 85% 8%, rgb(52 96 232 / .55), transparent 70%),
+    radial-gradient(60% 55% at 8% 100%, rgb(29 70 196 / .45), transparent 70%),
+    linear-gradient(180deg, #05060B, #0A1230 55%, #05060B);
+}
+.secao--marinho.tem-helice { background: #04050A; }
+
+/* painéis: vidro escuro com a borda de aço */
+.painel, .painel--vidro, .painel--form {
+  background: var(--painel);
+  border: 1px solid transparent;
+  background-image: linear-gradient(var(--painel), var(--painel)), linear-gradient(140deg, rgb(236 240 247 / .55), rgb(120 132 156 / .12) 30%, rgb(77 120 242 / .12) 70%, rgb(200 208 224 / .4));
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
+  background-color: transparent;
+}
+.painel--form { --painel: rgb(11 15 27 / .93); }
+.tem-helice .painel { --painel: rgb(6 8 16 / .66); background-color: transparent; }
+
+/* ── Cabeçalho: preto com um filete de aço ─────────────────────────────── */
+.topo, .topo.rolou {
+  background: linear-gradient(180deg, rgb(6 8 14 / .97), rgb(10 14 28 / .95));
+  box-shadow: 0 10px 30px rgb(0 0 0 / .55), inset 0 -2px 0 #AAB4C7;
+}
+.menu-cta { background: var(--cinza); color: #0A0F1E !important; font-weight: 700; box-shadow: none; }
+
+/* ── Botões ─────────────────────────────────────────────────────────────── */
+.botao { background: linear-gradient(135deg, #3A66EE, #1D46C4 55%, #14309A); color: #fff; box-shadow: inset 0 1px 0 rgb(255 255 255 / .28), 0 12px 30px -10px rgb(52 96 232 / .75); }
+.botao--linha { background: var(--cinza); color: #0A0F1E; box-shadow: 0 10px 26px -12px rgb(0 0 0 / .7); }
+.botao--linha:hover { background: #D6D9DE; color: #0A0F1E; box-shadow: 0 10px 26px -12px rgb(0 0 0 / .7); }
+
+/* textos que eram azul-escuro precisam clarear no fundo preto */
+.marca-texto, .rotulo, .cine-dica, .ficha dt, .ficha-mini b { color: #E8EEFF; }
+.rotulo { background: rgb(77 120 242 / .24); }
+.momentos li::before, .passos li::before, .sobretitulo, .dupla dt { color: #93ADFF; }
+
+/* ── Formulário ─────────────────────────────────────────────────────────── */
+.campo input, .campo textarea { background: rgb(255 255 255 / .06); border-color: rgb(205 214 232 / .22); color: #fff; }
+.campo select { background-color: #131a2d; border-color: rgb(205 214 232 / .22); color: #fff; }
+.campo select option { background: #131a2d; color: #fff; }
+.campo input::placeholder, .campo textarea::placeholder { color: #8E99B3; }
+
+/* ── Abertura: o palco fica preto, com a luz azul atrás do aparelho ─────── */
+.cine--busca, .cine--busca .busca {
+  background:
+    radial-gradient(48% 62% at 64% 48%, rgb(52 96 232 / .50), transparent 72%),
+    radial-gradient(40% 40% at 12% 8%, rgb(29 70 196 / .30), transparent 70%),
+    #05060B;
+}
+.b-titulo { color: #F5F7FB; text-shadow: 0 0 34px rgb(77 120 242 / .75); }
+.b-titulo span { color: #AFBBD2; }
+.b-vinheta { opacity: .35; }
+
+/* o que é "tela de celular" e cartão claro continua claro por dentro */
+.fone, .sat {
+  --texto: #0E1A3C; --texto-suave: #4F5572; --marinho: #1B3A8A; --acento-forte: #2E55C9;
+}
+.sat { background: linear-gradient(160deg, #FFFFFF, #DDE3EF); border-color: rgb(255 255 255 / .6); box-shadow: 0 22px 50px -12px rgb(0 0 0 / .6), 0 0 0 1px rgb(120 140 190 / .25); }
+
+/* com a hélice na abertura, o sol sai e os anéis viram um filete de aço */
+.busca.tem-helice { isolation: isolate; }
+.busca.tem-helice .b-sol, .busca.tem-helice .b-vinheta { display: none; }
+.busca.tem-helice .b-aneis { opacity: .22; }
+.busca.tem-helice .b-aneis circle { stroke: #C9D2E4; }
+.secao--marinho.tem-helice { background: transparent; }
+.secao > .helice { -webkit-mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent); mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent); }
+.secao.tem-helice .painel { --painel: rgb(5 7 15 / .82); }
+.tem-helice .dupla-visual text { paint-order: stroke; stroke: rgb(4 6 14 / .75); stroke-width: 5px; stroke-linejoin: round; }
+#dupla.tem-helice .painel, #google.tem-helice .painel {
+  background: rgb(5 7 15 / .8); border: 1px solid rgb(205 214 232 / .18); border-radius: 24px; padding: 26px;
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+}
+
+/* ── Abertura: só o celular ─────────────────────────────────────────────── */
+.b-titulo, .b-aneis, .nota-exemplo { display: none !important; }
+
+/* ── Sem emendas: um fundo só na página, as luzes somem antes das bordas ── */
+.cine--busca, .cine--busca .cine-palco, .cine--busca .busca { background: transparent; }
+.busca > .helice { -webkit-mask-image: linear-gradient(transparent, #000 10%, #000 62%, transparent 98%); mask-image: linear-gradient(transparent, #000 10%, #000 62%, transparent 98%); }
+.secao--marinho {
+  background:
+    radial-gradient(55% 38% at 78% 40%, rgb(52 96 232 / .30), transparent 100%),
+    radial-gradient(48% 35% at 14% 62%, rgb(29 70 196 / .28), transparent 100%);
+}
+.secao--marinho.tem-helice, .rodape { background: transparent; }
+
+/* ── Animações no mesmo padrão: luz azul atrás de cada uma ─────────────── */
+.figurinhas .anim { isolation: isolate; }
+.figurinhas .anim::before {
+  content: ""; position: absolute; inset: -14%; z-index: -1; pointer-events: none;
+  background: radial-gradient(closest-side, rgb(58 102 238 / .42), rgb(29 70 196 / .16) 55%, transparent);
+}
+
+/* ── A luz no lugar do pino ─────────────────────────────────────────────── */
+.luz-foco { position: absolute; right: 8%; top: 22%; width: 34%; height: 56%; pointer-events: none; }
+@media (max-width: 860px) {
+  .luz-foco { position: static; width: 100%; height: 220px; margin-bottom: 12px; }
+}
+.busca .b-grao { display: none; }
+@media (max-width: 860px), (max-aspect-ratio: 4/5) { .cine--busca { --fx: calc(33% + 17% * var(--meio, 1)); } }
+
+/* ── No fim da página, a luz 3D no lugar da loja ───────────────────────── */
+.secao--contato { padding-bottom: 0; }
+.luz-base { width: 100%; height: 460px; pointer-events: none; }
+.secao--contato > .helice { -webkit-mask-image: linear-gradient(transparent, #000 16%, #000 90%, transparent); mask-image: linear-gradient(transparent, #000 16%, #000 90%, transparent); }
+@media (max-width: 860px) { .luz-base { height: 340px; } }
+#raio-x.tem-helice .painel--form { background: rgb(9 12 22 / .95); border: 1px solid rgb(205 214 232 / .18); }
