@@ -88,9 +88,9 @@ const soEsta = () => EMPRESA ? `Só ${esc(achar(EMPRESA)?.nome)}. <button class=
 /* ---------------------------------------------------------------- Hoje */
 function afazeres() {
   const h = hoje(), vivos = D.clientes.filter(c => !parado(c) && daEmpresa(c.id)), l = [];
-  if (!EMPRESA) for (const p of D.pedidos) l.push({ t: `Novo pedido de raio-x: ${p.nome}`, s: [p.contato, p.cidade, p.ramo].filter(Boolean).join(" · "), acao: `<button class="btn pri" data-importar="${esc(p.lead_id)}">Colocar no funil</button>` });
+  if (!EMPRESA) for (const p of D.pedidos) l.push({ t: `Novo pedido de raio-x: ${p.nome}`, s: [p.contato, p.cidade, p.ramo].filter(Boolean).join(" · "), acao: `<button class="btn pri" data-importar="${esc(p.lead_id)}">Fazer o raio-x</button>${xis(`data-descartar="${esc(p.lead_id)}"`, p.nome)}` });
   for (const c of vivos.filter(c => c.proxima_data && c.proxima_data <= h).sort((a, b) => a.proxima_data.localeCompare(b.proxima_data)))
-    l.push({ t: `${c.proxima_acao || "Falar com o cliente"}: ${c.nome}`, s: c.proxima_data < h ? `Atrasado desde ${dataBR(c.proxima_data)}` : "Para hoje", ruim: c.proxima_data < h, c, id: c.id, feito: true });
+    l.push({ t: `${c.proxima_acao || "Falar com o cliente"}: ${c.nome}`, s: c.proxima_data < h ? `Atrasado desde ${dataBR(c.proxima_data)}` : "Para hoje", ruim: c.proxima_data < h, c, id: c.id, feito: true, acao: c.situacao === "raiox" ? `<button class="btn" data-abrir-raiox="${esc(c.id)}">Fazer raio-x</button>` : "" });
   for (const p of D.posts) {
     const c = vivos.find(x => x.id === p.cliente_id);
     if (!c) continue;
@@ -135,7 +135,7 @@ function vHoje() {
   const data = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: "America/Sao_Paulo" });
   const resto = l.slice(6);
   return `<div class="topo"><div><h1>Hoje</h1><p class="sub">${data}. ${soEsta()}</p></div>
-    <p class="resumo"><span><b>${ativos.length}</b> ${ativos.length === 1 ? "cliente ativo" : "clientes ativos"}</span><span><b>${reais(ativos.reduce((s, c) => s + (c.mensal_centavos || 0), 0))}</b> por mês</span><span><b>${funil.length}</b> no funil</span></p></div>
+    <p class="resumo"><span><b>${ativos.length}</b> ${ativos.length === 1 ? "cliente ativo" : "clientes ativos"}</span><span><b>${reais(ativos.reduce((s, c) => s + (c.mensal_centavos || 0), 0))}</b> por mês</span><span><b>${funil.length}</b> no funil</span></p><button class="btn pri" data-novo-raiox>Fazer raio-x</button></div>
   <section><h2>Precisa de você${l.length ? ` <span class="conta">${l.length}</span>` : ""}</h2>
   ${l.length ? `<ol class="lista">${l.slice(0, 6).map(linhaAfazer).join("")}</ol>${resto.length ? `<details class="resto"><summary>Ver mais ${resto.length}</summary><ol class="lista">${resto.map((a, i) => linhaAfazer(a, i + 6)).join("")}</ol></details>` : ""}`
     : `<div class="vazio-tela"><p><b>Nada pendente.</b></p><p class="peq">Cadastre uma empresa ou espere um pedido de raio-x pelo site.</p><button class="btn pri" data-novo>Cadastrar empresa</button></div>`}</section>
@@ -144,11 +144,13 @@ function vHoje() {
 
 /* ---------------------------------------------------------------- Clientes (funil) */
 const opc = (v, r, at) => `<option value="${esc(v)}" ${at === v ? "selected" : ""}>${esc(r)}</option>`;
+const xis = (atributo, nome) => `<button class="xis" ${atributo} aria-label="Excluir ${esc(nome)}" title="Excluir"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" fill="none"/></svg></button>`;
 function cartao(c) {
   const atr = c.proxima_data && c.proxima_data < hoje();
-  return `<div class="cli" data-id="${esc(c.id)}"><div class="quem-e">${marcaDe(c)}<div><a class="nome" href="#/cliente/${esc(c.id)}">${esc(c.nome)}</a><div class="peq">${esc([c.ramo, c.cidade].filter(Boolean).join(" · "))}</div></div></div>
+  return `<div class="cli" data-id="${esc(c.id)}">${xis(`data-excluir="${esc(c.id)}"`, c.nome)}<div class="quem-e">${marcaDe(c)}<div><a class="nome" href="#/cliente/${esc(c.id)}">${esc(c.nome)}</a><div class="peq">${esc([c.ramo, c.cidade].filter(Boolean).join(" · "))}</div></div></div>
     <div class="fila selos">${c.nota ? selo("Nota " + c.nota, c.nota === "A" ? "ok" : c.nota === "B" ? "warn" : "") : ""}${c.nivel ? selo(NIVEIS[c.nivel][0], "azul") : ""}</div>
     <div class="passo${atr ? " atrasado" : ""}">${c.proxima_data ? `${atr ? "Atrasado: " : ""}${esc(c.proxima_acao || "Falar")} · ${dataBR(c.proxima_data)}` : "Sem próximo passo"}</div>
+    ${c.situacao === "raiox" ? `<button class="leve" data-abrir-raiox="${esc(c.id)}">Fazer o raio-x</button>` : ""}
     <select data-mover="${esc(c.id)}" aria-label="Situação de ${esc(c.nome)}">${Object.entries(SIT).map(([k, v]) => opc(k, v[0], c.situacao)).join("")}</select></div>`;
 }
 function filtrados() {
@@ -161,7 +163,7 @@ function colunas() {
   ${fora.length ? `<details class="resto"><summary>Pausados e não fechados (${fora.length})</summary><div class="grade">${fora.map(cartao).join("")}</div></details>` : ""}`;
 }
 function vClientes() {
-  return `<div class="topo"><div><h1>Clientes</h1><p class="sub">Do pedido de raio-x ao contrato.</p></div><button class="btn pri" data-novo>Novo cliente</button></div>
+  return `<div class="topo"><div><h1>Clientes</h1><p class="sub">Do pedido de raio-x ao contrato.</p></div><div class="fila"><button class="btn" data-novo-raiox>Fazer raio-x</button><button class="btn pri" data-novo>Novo cliente</button></div></div>
   <div class="filtros"><input type="search" id="fq" placeholder="Buscar nome, cidade ou ramo" aria-label="Buscar cliente" value="${esc(F.q)}">
   <select id="fniv" aria-label="Nível">${opc("", "Qualquer nível", F.nivel)}${Object.entries(NIVEIS).map(([k, v]) => opc(k, v[0], F.nivel)).join("")}</select>
   <select id="fnota" aria-label="Classificação">${opc("", "Qualquer nota", F.nota)}${["A", "B", "C"].map(n => opc(n, "Nota " + n, F.nota)).join("")}</select></div>
@@ -198,9 +200,9 @@ function vCliente(id) {
   const c = achar(id);
   if (!c) return `<h1>Cliente não encontrado</h1><p><a href="#/clientes">Voltar para Clientes</a></p>`;
   return `<a href="#/clientes">← Clientes</a><div class="topo ficha"><div class="quem-e">${marcaDe(c)}<div><h1>${esc(c.nome)}</h1><p class="sub">${esc([c.ramo, c.cidade].filter(Boolean).join(" · "))} ${selo(SIT[c.situacao][0], SIT[c.situacao][1])}</p></div></div>
-  ${c.whatsapp ? `<a class="btn pri" href="${esc(zapLink(c))}" target="_blank" rel="noopener">Abrir WhatsApp</a>` : ""}</div>
-  <div class="abas" role="tablist">${[["resumo", "Resumo"], ["marketing", "Marketing"], ["contrato", "Contrato e serviços"]].map(([k, n]) => `<button role="tab" aria-selected="${ABA === k}" data-aba="${k}">${n}</button>`).join("")}</div>
-  ${ABA === "contrato" ? abaContrato(c) : ABA === "marketing" ? abaMarketing(c) : abaResumo(c)}`;
+  <div class="fila">${c.whatsapp ? `<a class="btn pri" href="${esc(zapLink(c))}" target="_blank" rel="noopener">Abrir WhatsApp</a>` : ""}${xis(`data-excluir="${esc(c.id)}"`, c.nome)}</div></div>
+  <div class="abas" role="tablist">${[["resumo", "Resumo"], ["raiox", "Raio-x"], ["marketing", "Marketing"], ["contrato", "Contrato e serviços"]].map(([k, n]) => `<button role="tab" aria-selected="${ABA === k}" data-aba="${k}">${n}</button>`).join("")}</div>
+  ${ABA === "contrato" ? abaContrato(c) : ABA === "marketing" ? abaMarketing(c) : ABA === "raiox" ? abaRaiox(c) : abaResumo(c)}`;
 }
 
 /* ---------------------------------------------------------------- Marketing */
@@ -362,6 +364,7 @@ function desenhar() {
   const marcada = $(".abas [aria-current=page]");   // no celular as abas rolam de lado: a atual fica à vista
   if (marcada) marcada.parentElement.scrollLeft = marcada.offsetLeft - marcada.parentElement.offsetLeft - 40;
   if (r.t === "arte") montarArte(r.id);
+  if (r.t === "cliente" && ABA === "raiox") montarRaiox(r.id);
 }
 async function salvar(id, dados, ok, botao) {
   if (botao) botao.disabled = true;
@@ -382,6 +385,19 @@ function novoCliente(entrarNela) {
     <label>Classificação<select name="nota">${opc("", "Sem nota", "")}${["A", "B", "C"].map(n => opc(n, "Nota " + n, "")).join("")}</select></label></div>
     <div class="fila"><button class="btn pri">Cadastrar</button><button type="button" class="btn" data-fechar>Cancelar</button></div></form>`);
 }
+// Apaga o contato do Prospect (o mesmo X de lá) e fecha a tela dele, para reabrir já sem o contato.
+async function apagarDoProspect(lead) {
+  try { await rpc("nexo_prospect_excluir_empresa", { p_empresa: lead }); }
+  catch (e) { if (!String(e?.message).includes("contato_nao_encontrado")) throw e; }   // já tinha sido apagado lá
+  fecharQuadros();
+}
+// Começar um raio-x do zero: o nome e a cidade bastam; a empresa entra no funil.
+function novoRaiox() {
+  janela(`<h2>Fazer um raio-x</h2><p class="peq">O nome e a cidade já bastam. O resto você completa depois.</p><form data-form="novo-raiox">${campo("Nome da empresa", "nome", "", 'type="text" required maxlength="120"')}
+    ${campo("Cidade", "cidade", "", 'type="text" required maxlength="80"')}
+    <div class="par">${campo("Pessoa de contato", "contato", "")}${campo("WhatsApp", "whatsapp", "", 'type="tel" inputmode="tel" placeholder="DDD e número"')}${campo("Instagram", "instagram", "", 'type="text" maxlength="80" placeholder="@nomedaempresa"')}${campo("Site", "site", "", 'type="text" maxlength="200"')}</div>
+    <div class="fila"><button class="btn pri">Começar</button><button type="button" class="btn" data-fechar>Cancelar</button></div></form>`);
+}
 const paraCentavos = t => { const s = String(t).trim(); if (!s) return ""; const n = Number(s.replace(/\./g, "").replace(",", ".")); return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) : null; };
 const irPara = hash => { if (location.hash === hash) desenhar(); else location.hash = hash; };
 
@@ -397,6 +413,12 @@ document.addEventListener("submit", async ev => {
   if (tipo === "novo") {
     const c = await salvar(null, v, "Empresa cadastrada.", botao);
     if (c) { $("#janela").close(); ABA = "resumo"; if (f.dataset.entrar) escolherEmpresa(c.id); irPara("#/cliente/" + c.id); }
+    return;
+  }
+  if (tipo === "novo-raiox") {
+    const { instagram, site, ...dados } = v;
+    const c = await salvar(null, { ...dados, situacao: "raiox", entrada: { raiox: { instagram, site, marcas: {} } } }, "Empresa no funil.", botao);
+    if (c) { $("#janela").close(); ABA = "raiox"; if (EMPRESA) escolherEmpresa(c.id); irPara("#/cliente/" + c.id); }
     return;
   }
   if (tipo === "post") {
@@ -428,6 +450,13 @@ document.addEventListener("click", async ev => {
   if (q("[data-sair]")) { await sb.auth.signOut(); return telaLogin(); }
   if (q("[data-recarregar]")) return carregar();
   if (q("[data-novo]")) return novoCliente();
+  if (q("[data-novo-raiox]")) return novoRaiox();
+  if ((el = q("[data-abrir-raiox]"))) { ABA = "raiox"; return irPara("#/cliente/" + el.dataset.abrirRaiox); }
+  if ((el = q("[data-rx-pergunta]"))) {
+    try { await navigator.clipboard.writeText(textoPedirDados(achar(el.dataset.rxPergunta))); avisar("Pergunta copiada."); }
+    catch { avisar("Não deu para copiar.", true); }
+    return;
+  }
   if (q("[data-fechar]")) return $("#janela").close();
   if (q("[data-todas]")) { escolherEmpresa(""); return desenhar(); }
   if ((el = q("[data-aba]"))) { ABA = el.dataset.aba; return desenhar(); }
@@ -497,7 +526,7 @@ document.addEventListener("click", async ev => {
   if ((el = q("[data-em]"))) { el.form.elements.proxima_data.value = emDias(Number(el.dataset.em)); return; }
   if ((el = q("[data-importar]"))) {
     el.disabled = true;
-    try { const r = await rpc("nexo360_importar_pedido", { p_lead: el.dataset.importar }); await carregar(); avisar("Pedido no funil."); ABA = "resumo"; location.hash = "#/cliente/" + r.id; }
+    try { const r = await rpc("nexo360_importar_pedido", { p_lead: el.dataset.importar }); await carregar(); avisar("Pedido no funil."); ABA = "raiox"; location.hash = "#/cliente/" + r.id; }
     catch (e) { el.disabled = false; avisar(msgErro(e), true); }
     return;
   }
@@ -508,16 +537,35 @@ document.addEventListener("click", async ev => {
   }
   if ((el = q("[data-excluir]"))) {
     const c = achar(el.dataset.excluir);
-    janela(`<h2>Excluir cliente?</h2><p><b>${esc(c.nome)}</b> sai da Central.</p><div class="fila"><button class="btn perigo" data-confirmar="${esc(c.id)}">Excluir</button><button class="btn" data-fechar>Cancelar</button></div>`);
+    janela(`<h2>Excluir ${esc(c.nome)}?</h2><p>Sai de todos os lugares: Hoje, Clientes, Marketing, os posts e o link de aprovação.${c.lead_id ? " O contato dela no Prospect também é apagado." : ""}</p><div class="fila"><button class="btn perigo" data-confirmar="${esc(c.id)}">Excluir</button><button class="btn" data-fechar>Cancelar</button></div>`);
+    return;
+  }
+  if ((el = q("[data-descartar]"))) {
+    const p = D.pedidos.find(x => x.lead_id === el.dataset.descartar);
+    janela(`<h2>Excluir o pedido de ${esc(p.nome)}?</h2><p>Ele some da Central e do Prospect. Não dá para desfazer por aqui.</p><div class="fila"><button class="btn perigo" data-confirmar-pedido="${esc(p.lead_id)}">Excluir</button><button class="btn" data-fechar>Cancelar</button></div>`);
+    return;
+  }
+  if ((el = q("[data-confirmar-pedido]"))) {
+    el.disabled = true;
+    try {
+      await apagarDoProspect(el.dataset.confirmarPedido);
+      D.pedidos = D.pedidos.filter(x => x.lead_id !== el.dataset.confirmarPedido);
+      $("#janela").close(); avisar("Pedido excluído."); desenhar();
+    }
+    catch (e) { el.disabled = false; avisar(msgErro(e), true); }
     return;
   }
   if ((el = q("[data-confirmar]"))) {
     el.disabled = true;
     try {
+      const lead = achar(el.dataset.confirmar)?.lead_id;
       await rpc("nexo360_excluir_cliente", { p_id: el.dataset.confirmar });
+      const sobrou = lead ? await apagarDoProspect(lead).then(() => false, () => true) : false;
       D.clientes = D.clientes.filter(c => c.id !== el.dataset.confirmar);
+      D.posts = D.posts.filter(p => p.cliente_id !== el.dataset.confirmar);
       if (EMPRESA === el.dataset.confirmar) escolherEmpresa("");
-      $("#janela").close(); avisar("Cliente excluído."); location.hash = "#/clientes";
+      $("#janela").close(); avisar(sobrou ? "Saiu da Central, mas o contato continua no Prospect. Apague lá pelo X." : "Excluído.", sobrou);
+      irPara(rota().t === "cliente" ? "#/clientes" : location.hash || "#/hoje");
     }
     catch (e) { el.disabled = false; avisar(msgErro(e), true); }
   }

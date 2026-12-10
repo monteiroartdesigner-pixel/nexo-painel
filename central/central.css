@@ -66,6 +66,29 @@ label.leve{margin:0}
 .fila{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .fila.leves{gap:2px 16px}
 
+/* o raio-x: marcar à esquerda, a página do cliente à direita */
+.rx{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,420px);gap:18px;align-items:start}
+.rx>div>h2{margin-top:6px}
+.rx-area h3{margin-bottom:8px}
+.rx-area .btn{min-height:34px;padding:5px 11px;font-size:13px}
+.rx-item{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 0;border-top:1px solid var(--linha);font-size:14px;margin-top:8px}
+.rx-item~.rx-item{margin-top:0}
+.rx-marca{display:flex;flex:0 0 auto}
+.rx-marca button{min-width:58px;min-height:36px;background:var(--folha);border:1px solid #AFBEE3;font-weight:700;font-size:13px;color:var(--suave)}
+.rx-marca button:first-child{border-radius:8px 0 0 8px}
+.rx-marca button:last-child{border-radius:0 8px 8px 0;border-left:0}
+.rx-marca button[aria-pressed=true][data-rx-v=tem]{background:var(--ok);border-color:var(--ok);color:#fff}
+.rx-marca button[aria-pressed=true][data-rx-v=falta]{background:var(--bad);border-color:var(--bad);color:#fff}
+.rx-numeros{margin-top:12px}
+.rx-numeros label{margin-bottom:0}
+.rx-fim{position:sticky;top:16px}
+.rx-fim canvas{display:block;width:auto;max-width:100%;max-height:calc(100vh - 230px);height:auto;margin:10px auto 0;border:1px solid var(--linha);border-radius:10px;background:var(--folha)}
+.rx-fim .btn:disabled,.rx-fim .btn[aria-disabled=true]{opacity:.55;cursor:not-allowed}
+
+/* o X de excluir */
+.xis{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;flex:0 0 auto;background:none;border:0;border-radius:7px;color:#7C87AB}
+.xis:hover{background:var(--bad-f);color:var(--bad)}
+
 /* selos e marcas das empresas */
 .selo{display:inline-block;border-radius:5px;padding:1px 7px;font-size:12px;font-weight:700;background:#E6EAF5;color:var(--suave);white-space:nowrap}
 .selo.ok{background:var(--ok-f);color:var(--ok)}
@@ -168,7 +191,9 @@ input[type=file]{font-size:13px}
 .coluna{background:#DCE5F7;border-radius:var(--r);padding:10px;min-width:0;margin:0}
 .coluna h2{justify-content:space-between;font-size:14px;margin:2px 4px 10px}
 .coluna h2 .conta{background:#fff;color:var(--suave)}
-.cli{background:var(--folha);border:1px solid var(--linha);border-radius:8px;padding:11px;margin-bottom:8px;min-width:0}
+.cli{position:relative;background:var(--folha);border:1px solid var(--linha);border-radius:8px;padding:11px;margin-bottom:8px;min-width:0}
+.cli>.xis{position:absolute;top:4px;right:4px}
+.cli>.quem-e{padding-right:26px}
 .cli a.nome{display:block;color:var(--texto);font-weight:750;text-decoration:none;overflow-wrap:anywhere}
 .cli a.nome:hover{color:var(--royal);text-decoration:underline}
 .cli .sigla{width:34px;height:34px;font-size:12px}
@@ -219,6 +244,9 @@ dialog img.grande{display:block;max-width:100%;max-height:68vh;margin:0 auto 14p
 .previa canvas{display:block;max-width:100%;max-height:72vh;height:auto;border-radius:10px;border:1px solid var(--linha);margin:0 auto 10px}
 
 @media (max-width:860px){
+ .rx{grid-template-columns:minmax(0,1fr)}
+ .rx-fim{position:static}
+ .rx-fim canvas{max-height:none;width:100%}
  .casca,.casca.embutido{display:block}
  aside{display:contents}
  .cabeca{position:fixed;top:0;left:0;right:0;height:58px;flex-direction:row;align-items:center;justify-content:space-between;gap:10px;padding:0 12px;background:var(--marinho);z-index:10}

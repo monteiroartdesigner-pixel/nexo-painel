@@ -1,0 +1,235 @@
+/* Raio-x da Central: confere Google, site, redes, atendimento e anúncios de uma empresa e monta uma página (imagem) para mandar ao cliente.
+   Os itens são os mesmos do Raio-X 360 do Prospect (painel/assets/raiox360.js). Fica guardado em cliente.entrada.raiox, que o banco já tem.
+   Nada é enviado sozinho. Usa funções de central.js e arte.js. */
+"use strict";
+// item: [chave, o que conferir, frase quando tem, frase quando falta]
+const RX_AREAS = [
+  { id: "google", nome: "Google", entrega: "Perfil do Google e avaliações", fazer: "Arrumar o perfil no Google e juntar avaliações de clientes", itens: [
+    ["g_aparece", "Aparece no Google", "A empresa aparece no Google", "A empresa não aparece no Google"],
+    ["g_dados", "Endereço, horário e telefone certos", "Endereço, horário e telefone no Google", "Endereço, horário ou telefone faltando no Google"],
+    ["g_fotos", "Fotos do lugar e do trabalho", "Fotos no perfil do Google", "Poucas fotos no perfil do Google"],
+    ["g_avaliacoes", "20 avaliações ou mais, com nota boa", "Boas avaliações de clientes", "Poucas avaliações de clientes"]] },
+  { id: "site", nome: "Site", entrega: "Site de uma página", fazer: "Colocar no ar um site de uma página com botão de WhatsApp", itens: [
+    ["s_tem", "Tem site no ar", "Site no ar", "Não tem site no ar"],
+    ["s_whats", "Abre bem no celular e tem botão de WhatsApp", "Site com botão de WhatsApp", "Sem site que abra bem no celular e chame no WhatsApp"]] },
+  { id: "redes", nome: "Redes sociais", entrega: "Instagram (3 posts por semana e stories)", fazer: "Deixar o Instagram em dia, com três posts por semana", itens: [
+    ["r_perfil", "Tem Instagram da empresa", "Instagram da empresa", "Sem Instagram da empresa"],
+    ["r_posta", "Posta toda semana", "Instagram com posts toda semana", "Instagram sem posts toda semana"],
+    ["r_bio", "A bio diz o que faz e leva ao WhatsApp", "Bio que leva o cliente ao WhatsApp", "A bio do Instagram não leva o cliente ao WhatsApp"]] },
+  { id: "atendimento", nome: "Atendimento e vendas", entrega: "NEXO Prospect (funil, orçamento em PDF e lembretes)", fazer: "Organizar os contatos e orçamentos para nenhum ficar sem resposta", itens: [
+    ["a_whats", "WhatsApp Business da empresa", "WhatsApp Business da empresa", "Sem WhatsApp Business da empresa"],
+    ["a_controle", "Anota os contatos e retorna os orçamentos", "Controle dos contatos e orçamentos", "Contatos e orçamentos sem controle de retorno"],
+    ["a_prospec", "Busca clientes além da indicação", "Busca ativa de novos clientes", "Os clientes chegam quase só por indicação"]] },
+  { id: "anuncios", nome: "Anúncios", entrega: "Anúncios no Google e no Instagram (a partir do dia 31)", fazer: "Ligar os anúncios, depois que o Google e as redes estiverem em ordem", itens: [
+    ["t_meta", "Anúncio no Instagram ou Facebook", "Anúncios no Instagram e Facebook", "Sem anúncio no Instagram e Facebook"],
+    ["t_google", "Anúncio no Google", "Anúncios no Google", "Sem anúncio no Google"]] },
+];
+const RX_TOTAL = RX_AREAS.reduce((n, a) => n + a.itens.length, 0);
+const RX = {};   // o que está na tela, por empresa
+let RX_FILA = Promise.resolve(), RX_LOGO = null;
+
+function estadoRx(c) {
+  if (!RX[c.id]) {
+    const g = c.entrada?.raiox || {};
+    RX[c.id] = { marcas: { ...g.marcas }, instagram: g.instagram || "", site: g.site || "", nota: g.nota || "", avaliacoes: g.avaliacoes || "", recado: g.recado || "" };
+  }
+  return RX[c.id];
+}
+function resumoRx(r) {
+  const areas = RX_AREAS.map(a => {
+    const tem = a.itens.filter(([k]) => r.marcas[k] === "tem"), falta = a.itens.filter(([k]) => r.marcas[k] === "falta");
+    return { ...a, tem, falta, vistos: tem.length + falta.length };
+  });
+  const bons = areas.flatMap(a => a.tem.map(i => i[2])), faltam = areas.flatMap(a => a.falta.map(i => i[3]));
+  return { areas, bons, faltam, vistos: bons.length + faltam.length, precisa: areas.filter(a => a.falta.length) };
+}
+const noGoogle = r => [r.nota.trim() && `nota ${r.nota.trim().replace(".", ",")}`, r.avaliacoes.trim() && `${r.avaliacoes.trim()} ${r.avaliacoes.trim() === "1" ? "avaliação" : "avaliações"}`].filter(Boolean).join(" · ");
+
+function textoRaiox(c, r) {
+  const s = resumoRx(r), linhas = [`${oi(c)} Aqui é o Ricardo, da NEXO. Fiz o raio-x da ${c.nome}.`];
+  if (s.bons.length) linhas.push("", "*O que você já tem:*", ...s.bons.map(f => `✅ ${f}`));
+  if (s.faltam.length) linhas.push("", "*O que está faltando:*", ...s.faltam.map(f => `⚠️ ${f}`), "", "*Como o Nexo 360 resolve:*", ...s.precisa.map(a => `• ${a.entrega}`));
+  linhas.push("", "Posso te explicar numa conversa rápida?");
+  return linhas.join("\n");
+}
+const textoPedirDados = c => `${oi(c)} Aqui é o Ricardo, da NEXO. Para fazer o raio-x grátis da sua empresa, me manda:\n\n1. O nome da empresa, como está na fachada\n2. A cidade\n3. O @ do Instagram, se tiver\n4. O site, se tiver`;
+
+/* ---------------------------------------------------------------- onde procurar */
+const arroba = t => String(t).trim().replace(/^.*instagram\.com\//i, "").replace(/^@/, "").split(/[/?#\s]/)[0].replace(/[^\w.]/g, "");
+function enderecoDoSite(t) {
+  const v = String(t).trim();
+  if (!v) return "";
+  try { const u = new URL(/^[a-z]+:\/\//i.test(v) ? v : "https://" + v); return /^https?:$/.test(u.protocol) && u.hostname.includes(".") ? u.href : ""; }
+  catch { return ""; }
+}
+function linksRx(area, c, r) {
+  const q = encodeURIComponent, quem = `${c.nome} ${c.cidade || ""}`.trim(), site = enderecoDoSite(r.site), insta = arroba(r.instagram);
+  const l = {
+    google: [["Procurar no Google Maps", `https://www.google.com/maps/search/?api=1&query=${q(quem)}`], ["Procurar no Google", `https://www.google.com/search?q=${q(quem)}`]],
+    site: [site ? ["Abrir o site", site] : ["Procurar o site", `https://www.google.com/search?q=${q(quem + " site")}`]],
+    redes: [insta ? ["Abrir o Instagram", `https://www.instagram.com/${insta}/`] : ["Procurar o Instagram", `https://www.google.com/search?q=${q(quem + " instagram")}`], ["Procurar no Facebook", `https://www.facebook.com/search/pages?q=${q(c.nome)}`]],
+    atendimento: [],
+    anuncios: [["Anúncios no Instagram", `https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=BR&q=${q(c.nome)}`], ["Anúncios no Google", "https://adstransparency.google.com/?region=BR"]],
+  }[area];
+  return l.map(([n, u]) => `<a class="btn" target="_blank" rel="noopener noreferrer" href="${esc(u)}">${n}</a>`).join("");
+}
+
+/* ---------------------------------------------------------------- tela */
+function abaRaiox(c) {
+  const r = estadoRx(c);
+  const entrada = (rot, nome, extra) => `<label>${rot}<input data-rx-campo="${nome}" value="${esc(nome === "cidade" ? c.cidade : r[nome])}" ${extra}></label>`;
+  const pedir = c.whatsapp ? `<a class="leve" target="_blank" rel="noopener" href="${esc(zapDe(c, textoPedirDados(c)))}">Pedir esses dados ao cliente no WhatsApp</a>`
+    : `<button class="leve" data-rx-pergunta="${esc(c.id)}">Copiar a pergunta para o cliente</button>`;
+  return `<div class="rx"><div>
+    <div class="folha"><h2>1. Dados da empresa</h2><p class="peq">O nome e a cidade já bastam. Instagram e site ajudam a achar mais rápido.</p>
+      <div class="par">${entrada("Cidade", "cidade", 'type="text" maxlength="80"')}${entrada("Instagram", "instagram", 'type="text" maxlength="80" placeholder="@nomedaempresa"')}</div>
+      ${entrada("Site", "site", 'type="text" maxlength="200" placeholder="www.empresa.com.br"')}${pedir}</div>
+    <h2>2. Procure e marque</h2>
+    ${RX_AREAS.map(a => `<div class="folha rx-area"><h3>${a.nome}</h3><div class="fila" data-rx-links="${a.id}">${linksRx(a.id, c, r)}</div>
+      ${a.itens.map(([k, n]) => `<div class="rx-item"><span id="rx-${k}">${n}</span><span class="rx-marca" role="group" aria-labelledby="rx-${k}">${[["tem", "Tem"], ["falta", "Falta"]].map(([v, t]) => `<button type="button" data-rx-k="${k}" data-rx-v="${v}" aria-pressed="${r.marcas[k] === v}">${t}</button>`).join("")}</span></div>`).join("")}
+      ${a.id === "google" ? `<div class="par rx-numeros">${entrada("Nota no Google (opcional)", "nota", 'type="text" inputmode="decimal" maxlength="3" placeholder="4,7"')}${entrada("Quantas avaliações (opcional)", "avaliacoes", 'type="text" inputmode="numeric" maxlength="6" placeholder="12"')}</div>` : ""}</div>`).join("")}
+    <div class="folha"><label>Seu recado no fim do raio-x (opcional)<textarea data-rx-campo="recado" maxlength="240" placeholder="Ex.: dá para resolver o Google já no primeiro mês.">${esc(r.recado)}</textarea></label></div>
+  </div>
+  <div class="rx-fim"><h2>3. Mande para o cliente</h2><p class="peq"><span data-rx-conta></span> <span data-rx-salvo role="status"></span></p>
+    <div class="fila"><button class="btn pri" data-rx-copiar>Copiar imagem</button><button class="btn" data-rx-baixar>Baixar imagem</button><button class="btn" data-rx-enviar hidden>Enviar imagem</button>
+      ${c.whatsapp ? `<a class="btn" target="_blank" rel="noopener" data-rx-zap>Mandar texto no WhatsApp</a>` : `<button class="btn" data-rx-texto>Copiar texto</button>`}</div>
+    <p class="peq">Para mandar a imagem pelo computador: Copiar imagem e colar na conversa com Ctrl+V.</p>
+    <canvas width="1080" height="600" role="img" aria-label="Prévia do raio-x"></canvas></div></div>`;
+}
+
+function guardarRx(id) {
+  RX_FILA = RX_FILA.then(async () => {
+    const c = achar(id);
+    if (!c) return;
+    const ok = await salvar(id, { entrada: { ...c.entrada, raiox: { ...RX[id], marcas: { ...RX[id].marcas }, em: hoje() } } });
+    const aviso = document.querySelector("[data-rx-salvo]");
+    if (aviso) aviso.textContent = ok ? "Salvo." : "Não salvou. Confira a internet.";
+  });
+}
+
+function montarRaiox(id) {
+  const raiz = document.querySelector(".rx");
+  if (!achar(id) || !raiz) return;
+  const r = estadoRx(achar(id)), tela = raiz.querySelector("canvas");
+  const pintar = () => {
+    const c = achar(id), s = resumoRx(r);
+    desenharRaiox(tela, c, r);
+    raiz.querySelector("[data-rx-conta]").textContent = s.vistos ? `${s.vistos} de ${RX_TOTAL} itens marcados.` : "Marque os itens para liberar o envio.";
+    raiz.querySelectorAll(".rx-fim button").forEach(b => { b.disabled = !s.vistos; });
+    const zap = raiz.querySelector("[data-rx-zap]");
+    if (zap) { if (s.vistos) { zap.href = zapDe(c, textoRaiox(c, r)); zap.removeAttribute("aria-disabled"); } else { zap.removeAttribute("href"); zap.setAttribute("aria-disabled", "true"); } }
+  };
+  const religar = () => raiz.querySelectorAll("[data-rx-links]").forEach(x => { x.innerHTML = linksRx(x.dataset.rxLinks, achar(id), r); });
+  pintar();
+  document.fonts?.load(letra(850, 60)).then(pintar, () => {});
+  if (!RX_LOGO) { const i = new Image(); i.onload = () => { RX_LOGO = i; if (tela.isConnected) pintar(); }; i.src = "nexo-r.webp"; }
+
+  const arquivo = () => new Promise(ok => tela.toBlob(b => ok(new File([b], `raio-x-${nomeDeArquivo(achar(id).nome)}.png`, { type: "image/png" })), "image/png"));
+  raiz.addEventListener("click", async ev => {
+    const q = s => ev.target.closest(s);
+    let el;
+    if ((el = q("[data-rx-k]"))) {
+      const k = el.dataset.rxK;
+      if (r.marcas[k] === el.dataset.rxV) delete r.marcas[k]; else r.marcas[k] = el.dataset.rxV;   // tocar de novo desmarca
+      raiz.querySelectorAll(`[data-rx-k="${k}"]`).forEach(b => b.setAttribute("aria-pressed", r.marcas[k] === b.dataset.rxV));
+      pintar(); guardarRx(id);
+    } else if (q("[data-rx-copiar]")) {
+      try { await navigator.clipboard.write([new ClipboardItem({ "image/png": arquivo() })]); avisar("Imagem copiada. Cole na conversa com Ctrl+V."); }
+      catch { avisar("Este navegador não copiou a imagem. Use Baixar imagem.", true); }
+    } else if (q("[data-rx-baixar]")) {
+      baixar(tela.toDataURL("image/jpeg", .92), `raio-x-${nomeDeArquivo(achar(id).nome)}.jpg`); avisar("Imagem baixada.");
+    } else if (q("[data-rx-texto]")) {
+      try { await navigator.clipboard.writeText(textoRaiox(achar(id), r)); avisar("Texto copiado."); }
+      catch { avisar("Não deu para copiar o texto.", true); }
+    } else if (q("[data-rx-enviar]")) {
+      try { await navigator.share({ files: [await arquivo()] }); } catch { /* ele fechou a janela */ }
+    }
+  });
+  raiz.addEventListener("input", ev => {
+    const n = ev.target.dataset.rxCampo;
+    if (!n || n === "cidade") return;
+    r[n] = ev.target.value; pintar();
+    if (n === "site" || n === "instagram") religar();
+  });
+  raiz.addEventListener("change", async ev => {
+    const n = ev.target.dataset.rxCampo;
+    if (!n) return;
+    if (n !== "cidade") return guardarRx(id);
+    if (await salvar(id, { cidade: ev.target.value }, "Cidade salva.")) { pintar(); religar(); }
+  });
+  if (navigator.canShare?.({ files: [new File([""], "a.png", { type: "image/png" })] })) raiz.querySelector("[data-rx-enviar]").hidden = false;
+}
+
+/* ---------------------------------------------------------------- a página que vai para o cliente */
+function desenharRaiox(tela, c, r) {
+  const medida = document.createElement("canvas");
+  medida.width = 1080; medida.height = 10;
+  tela.width = 1080; tela.height = Math.ceil(pintarRaiox(medida.getContext("2d"), c, r));
+  pintarRaiox(tela.getContext("2d"), c, r);
+}
+// Desenha de cima para baixo e devolve a altura usada.
+function pintarRaiox(x, c, r) {
+  const W = 1080, M = 72, L = W - M * 2, AZUL = "#1D46C4", MARINHO = "#0B1537", TINTA = "#0E1A3C", SUAVE = "#46527A", PRATA = "#C9D2EA";
+  const s = resumoRx(r);
+  x.textBaseline = "top"; x.textAlign = "left";
+  x.fillStyle = "#ffffff"; x.fillRect(0, 0, W, x.canvas.height);
+  const texto = (t, px, py, tam, peso, cor, max) => { x.font = letra(peso, tam); x.fillStyle = cor; x.fillText(t, px, py, max); };
+  const linhas = (t, larg, tam, peso) => { x.font = letra(peso, tam); return quebrar(x, t, larg); };
+  const paragrafo = (t, px, py, larg, tam, peso, cor) => { for (const l of linhas(t, larg, tam, peso)) { texto(l, px, py, tam, peso, cor, larg); py += tam * 1.35; } return py; };
+  const caixa = (px, py, larg, alt, raio, cor) => { x.fillStyle = cor; x.beginPath(); x.roundRect(px, py, larg, alt, raio); x.fill(); };
+
+  const nome = linhas(c.nome, L, 66, 850);
+  const topo = 290 + nome.length * 76;
+  x.fillStyle = MARINHO; x.fillRect(0, 0, W, topo);
+  if (RX_LOGO) { x.filter = "brightness(1.35)"; x.drawImage(RX_LOGO, M, 48, 108, 108 * RX_LOGO.height / RX_LOGO.width); x.filter = "none"; }
+  texto("Nexo 360", M + 130, 68, 42, 850, "#ffffff");
+  texto("Raio-x digital", M, 168, 32, 600, PRATA);
+  let y = 218;
+  for (const l of nome) { texto(l, M, y, 66, 850, "#ffffff", L); y += 76; }
+  const quando = new Date().toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
+  texto([c.cidade, quando].filter(Boolean).join(" · "), M, y + 8, 30, 500, PRATA, L);
+  y = topo + 48;
+  if (!s.vistos) return paragrafo("Marque Tem ou Falta em cada item para montar o raio-x.", M, y, L, 36, 600, SUAVE) + 48;
+
+  texto(`${s.bons.length} de ${s.vistos}`, M, y, 96, 850, AZUL); y += 108;
+  y = paragrafo(s.vistos === 1 ? "ponto conferido está em ordem" : "pontos conferidos estão em ordem", M, y, L, 32, 600, SUAVE) + 22;
+  for (const a of s.areas.filter(a => a.vistos)) {
+    texto(a.nome, M, y, 30, 700, TINTA, 320);
+    const bx = M + 340, bl = L - 340 - 130;
+    caixa(bx, y + 6, bl, 22, 11, "#E3E9F7");
+    if (a.tem.length) caixa(bx, y + 6, Math.max(22, bl * a.tem.length / a.vistos), 22, 11, AZUL);
+    x.textAlign = "right"; texto(`${a.tem.length} de ${a.vistos}`, W - M, y, 30, 700, SUAVE); x.textAlign = "left";
+    y += 52;
+  }
+  if (noGoogle(r)) y = paragrafo(`No Google hoje: ${noGoogle(r)}`, M, y + 12, L, 32, 700, TINTA);
+
+  const titulo = t => { y += 34; x.fillStyle = "#CBD6EE"; x.fillRect(M, y, L, 2); y += 34; texto(t, M, y, 40, 850, TINTA); y += 66; };
+  const marcador = (cor, tipo, n) => {
+    x.fillStyle = cor; x.beginPath(); x.arc(M + 20, y + 20, 20, 0, Math.PI * 2); x.fill();
+    if (tipo === "certo") { x.strokeStyle = "#ffffff"; x.lineWidth = 5; x.lineCap = "round"; x.lineJoin = "round"; x.beginPath(); x.moveTo(M + 11, y + 21); x.lineTo(M + 18, y + 27); x.lineTo(M + 30, y + 14); x.stroke(); }
+    else { x.textAlign = "center"; texto(n, M + 20, y + 7, 28, 850, "#ffffff"); x.textAlign = "left"; }
+  };
+  const lista = (t, itens, cor, tipo) => {
+    if (!itens.length) return;
+    titulo(t);
+    for (const f of itens) { marcador(cor, tipo, "!"); y = paragrafo(f, M + 62, y + 1, L - 62, 32, 500, TINTA) + 16; }
+  };
+  lista("O que está faltando", s.faltam, "#C22B35", "falta");
+  lista("O que já está bom", s.bons, "#0A7A4B", "certo");
+  if (s.precisa.length) {
+    titulo("Por onde começar");
+    s.precisa.slice(0, 3).forEach((a, i) => { marcador(AZUL, "numero", String(i + 1)); y = paragrafo(a.fazer, M + 62, y + 1, L - 62, 32, 600, TINTA) + 20; });
+  }
+  if (r.recado.trim()) {
+    const l = linhas(r.recado.trim(), L - 64, 32, 600);
+    y += 20; caixa(M, y, L, l.length * 43 + 52, 18, "#E3EBFD");
+    y += 28;
+    for (const t of l) { texto(t, M + 32, y, 32, 600, TINTA, L - 64); y += 43; }
+    y += 24;
+  }
+  y += 44;
+  x.fillStyle = MARINHO; x.fillRect(0, y, W, 160);
+  texto("Ricardo · NEXO", M, y + 38, 36, 850, "#ffffff");
+  texto("WhatsApp (45) 98805-7280", M, y + 92, 30, 500, PRATA);
+  return y + 160;
+}
