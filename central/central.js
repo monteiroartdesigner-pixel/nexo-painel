@@ -393,7 +393,7 @@ async function apagarDoProspect(lead) {
 }
 // Começar um raio-x do zero: o nome e a cidade bastam; a empresa entra no funil.
 function novoRaiox() {
-  janela(`<h2>Fazer um raio-x</h2><p class="peq">O nome e a cidade já bastam. O resto você completa depois.</p><form data-form="novo-raiox">${campo("Nome da empresa", "nome", "", 'type="text" required maxlength="120"')}
+  janela(`<h2>Fazer um raio-x</h2><p class="peq">Escreva o nome e a cidade. Eu procuro no Google e no site sozinho.</p><form data-form="novo-raiox">${campo("Nome da empresa", "nome", "", 'type="text" required maxlength="120"')}
     ${campo("Cidade", "cidade", "", 'type="text" required maxlength="80"')}
     <div class="par">${campo("Pessoa de contato", "contato", "")}${campo("WhatsApp", "whatsapp", "", 'type="tel" inputmode="tel" placeholder="DDD e número"')}${campo("Instagram", "instagram", "", 'type="text" maxlength="80" placeholder="@nomedaempresa"')}${campo("Site", "site", "", 'type="text" maxlength="200"')}</div>
     <div class="fila"><button class="btn pri">Começar</button><button type="button" class="btn" data-fechar>Cancelar</button></div></form>`);

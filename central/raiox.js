@@ -1,6 +1,6 @@
 /* Raio-x da Central: confere Google, site, redes, atendimento e anúncios de uma empresa e monta uma página (imagem) para mandar ao cliente.
    Os itens são os mesmos do Raio-X 360 do Prospect (painel/assets/raiox360.js). Fica guardado em cliente.entrada.raiox, que o banco já tem.
-   Nada é enviado sozinho. Usa funções de central.js e arte.js. */
+   O Google e o site são conferidos sozinhos (função nexo360-raiox-auto); o resto ele marca. Nada é enviado sozinho. Usa funções de central.js e arte.js. */
 "use strict";
 // item: [chave, o que conferir, frase quando tem, frase quando falta]
 const RX_AREAS = [
@@ -26,12 +26,13 @@ const RX_AREAS = [
 ];
 const RX_TOTAL = RX_AREAS.reduce((n, a) => n + a.itens.length, 0);
 const RX = {};   // o que está na tela, por empresa
+const RX_BUSCA = {};   // busca automática por empresa: "indo" ou "falhou"
 let RX_FILA = Promise.resolve(), RX_LOGO = null;
 
 function estadoRx(c) {
   if (!RX[c.id]) {
     const g = c.entrada?.raiox || {};
-    RX[c.id] = { marcas: { ...g.marcas }, instagram: g.instagram || "", site: g.site || "", nota: g.nota || "", avaliacoes: g.avaliacoes || "", recado: g.recado || "" };
+    RX[c.id] = { marcas: { ...g.marcas }, instagram: g.instagram || "", site: g.site || "", nota: g.nota || "", avaliacoes: g.avaliacoes || "", recado: g.recado || "", auto: g.auto || null };
   }
   return RX[c.id];
 }
@@ -74,6 +75,52 @@ function linksRx(area, c, r) {
   return l.map(([n, u]) => `<a class="btn" target="_blank" rel="noopener noreferrer" href="${esc(u)}">${n}</a>`).join("");
 }
 
+/* ---------------------------------------------------------------- busca automática */
+// Preenche só o que está em branco: o que ele marcou à mão não muda.
+async function buscarRaiox(id) {
+  const c = achar(id);
+  if (!c || RX_BUSCA[id] === "indo") return;
+  const r = estadoRx(c);
+  RX_BUSCA[id] = "indo"; atualizarRaiox(id);
+  const { data, error } = await sb.functions.invoke("nexo360-raiox-auto", { body: { nome: c.nome, cidade: c.cidade || "", site: r.site, instagram: r.instagram } })
+    .catch(e => ({ error: e }));
+  if (error || !data?.marcas) { RX_BUSCA[id] = "falhou"; return atualizarRaiox(id); }
+  delete RX_BUSCA[id];
+  if (!achar(id)) return;   // foi excluída enquanto procurava
+  const veio = [];
+  for (const [k, v] of Object.entries(data.marcas)) if (!r.marcas[k]) { r.marcas[k] = v; veio.push(k); }
+  const preencheu = ["nota", "avaliacoes", "site", "instagram"].filter(k => !r[k] && data[k]);
+  for (const k of preencheu) r[k] = data[k];
+  r.auto = { em: hoje(), google: data.google, site: data.siteVisto, veio, preencheu };
+  guardarRx(id); atualizarRaiox(id);
+}
+// O Google trouxe outra empresa: tira tudo o que veio do perfil dela.
+function recusarGoogle(id) {
+  const r = estadoRx(achar(id)), a = r.auto, doPerfil = a.site?.doGoogle;
+  for (const k of a.veio || []) if (k.startsWith("g_") || (doPerfil && /^(s_|r_perfil)/.test(k)) || (!a.site?.url && k.startsWith("s_"))) delete r.marcas[k];
+  for (const k of a.preencheu || []) if (k === "nota" || k === "avaliacoes" || doPerfil) r[k] = "";
+  r.auto = { ...a, google: { estado: "recusado" }, site: doPerfil ? { estado: "nenhum" } : a.site };
+  guardarRx(id); atualizarRaiox(id);
+}
+function atualizarRaiox(id) { const t = rota(); if (t.t === "cliente" && t.id === id && ABA === "raiox") desenhar(); }
+
+function caixaBusca(c, r) {
+  if (RX_BUSCA[c.id] === "indo") return `<div class="folha rx-busca indo" role="status"><b>Procurando no Google e no site…</b><p class="peq">Leva alguns segundos.</p></div>`;
+  const de_novo = texto => `<button class="btn" data-rx-buscar>${texto}</button>`;
+  if (!c.cidade) return `<div class="folha rx-busca"><p><b>Escreva a cidade</b> para eu procurar sozinho.</p></div>`;
+  if (RX_BUSCA[c.id] === "falhou") return `<div class="folha rx-busca" role="status"><p><b>Não consegui procurar sozinho agora.</b> Marque abaixo ou tente de novo.</p>${de_novo("Tentar de novo")}</div>`;
+  if (!r.auto) return `<div class="folha rx-busca">${de_novo("Procurar sozinho")}</div>`;
+  const g = r.auto.google || {}, s = r.auto.site || {};
+  const linhas = [{
+    achou: `<b>Achei no Google:</b> ${esc(g.nome)}<br><span class="peq">${esc(g.endereco)}</span><br>${/^https:\/\//.test(g.mapa || "") ? `<a class="leve" href="${esc(g.mapa)}" target="_blank" rel="noopener noreferrer">Ver no mapa</a> ` : ""}<button class="leve" data-rx-recusar>Não é essa empresa</button>`,
+    nao_achou: "<b>Não achei no Google</b> com esse nome nessa cidade. Procure abaixo e marque.",
+    sem_chave: "<b>A busca no Google ainda não está ligada.</b> Falta a chave do Google; por enquanto marque à mão.",
+    erro: "<b>O Google não respondeu.</b> Tente de novo daqui a pouco.",
+    recusado: "<b>Tirei os dados daquela empresa.</b> Procure a certa abaixo e marque.",
+  }[g.estado], { ok: "<b>Site conferido.</b>", nao_abriu: "<b>O site não abriu</b> para mim. Confira abaixo.", so_rede: "<b>Não tem site próprio</b>, só rede social." }[s.estado]];
+  return `<div class="folha rx-busca" role="status">${linhas.filter(Boolean).map(l => `<p>${l}</p>`).join("")}<p class="peq">Confira antes de mandar. O que ficar sem marcar não aparece no raio-x.</p>${de_novo("Buscar de novo")}</div>`;
+}
+
 /* ---------------------------------------------------------------- tela */
 function abaRaiox(c) {
   const r = estadoRx(c);
@@ -81,10 +128,11 @@ function abaRaiox(c) {
   const pedir = c.whatsapp ? `<a class="leve" target="_blank" rel="noopener" href="${esc(zapDe(c, textoPedirDados(c)))}">Pedir esses dados ao cliente no WhatsApp</a>`
     : `<button class="leve" data-rx-pergunta="${esc(c.id)}">Copiar a pergunta para o cliente</button>`;
   return `<div class="rx"><div>
-    <div class="folha"><h2>1. Dados da empresa</h2><p class="peq">O nome e a cidade já bastam. Instagram e site ajudam a achar mais rápido.</p>
+    ${caixaBusca(c, r)}
+    <div class="folha"><h2>1. Dados da empresa</h2><p class="peq">Com o nome e a cidade eu já procuro. Instagram e site ajudam a acertar.</p>
       <div class="par">${entrada("Cidade", "cidade", 'type="text" maxlength="80"')}${entrada("Instagram", "instagram", 'type="text" maxlength="80" placeholder="@nomedaempresa"')}</div>
       ${entrada("Site", "site", 'type="text" maxlength="200" placeholder="www.empresa.com.br"')}${pedir}</div>
-    <h2>2. Procure e marque</h2>
+    <h2>2. Confira e complete</h2>
     ${RX_AREAS.map(a => `<div class="folha rx-area"><h3>${a.nome}</h3><div class="fila" data-rx-links="${a.id}">${linksRx(a.id, c, r)}</div>
       ${a.itens.map(([k, n]) => `<div class="rx-item"><span id="rx-${k}">${n}</span><span class="rx-marca" role="group" aria-labelledby="rx-${k}">${[["tem", "Tem"], ["falta", "Falta"]].map(([v, t]) => `<button type="button" data-rx-k="${k}" data-rx-v="${v}" aria-pressed="${r.marcas[k] === v}">${t}</button>`).join("")}</span></div>`).join("")}
       ${a.id === "google" ? `<div class="par rx-numeros">${entrada("Nota no Google (opcional)", "nota", 'type="text" inputmode="decimal" maxlength="3" placeholder="4,7"')}${entrada("Quantas avaliações (opcional)", "avaliacoes", 'type="text" inputmode="numeric" maxlength="6" placeholder="12"')}</div>` : ""}</div>`).join("")}
@@ -128,7 +176,9 @@ function montarRaiox(id) {
   raiz.addEventListener("click", async ev => {
     const q = s => ev.target.closest(s);
     let el;
-    if ((el = q("[data-rx-k]"))) {
+    if (q("[data-rx-buscar]")) { buscarRaiox(id); }
+    else if (q("[data-rx-recusar]")) { recusarGoogle(id); }
+    else if ((el = q("[data-rx-k]"))) {
       const k = el.dataset.rxK;
       if (r.marcas[k] === el.dataset.rxV) delete r.marcas[k]; else r.marcas[k] = el.dataset.rxV;   // tocar de novo desmarca
       raiz.querySelectorAll(`[data-rx-k="${k}"]`).forEach(b => b.setAttribute("aria-pressed", r.marcas[k] === b.dataset.rxV));
@@ -155,9 +205,11 @@ function montarRaiox(id) {
     const n = ev.target.dataset.rxCampo;
     if (!n) return;
     if (n !== "cidade") return guardarRx(id);
-    if (await salvar(id, { cidade: ev.target.value }, "Cidade salva.")) { pintar(); religar(); }
+    if (await salvar(id, { cidade: ev.target.value }, "Cidade salva.")) { if (!r.auto && achar(id).cidade) return buscarRaiox(id); pintar(); religar(); }
   });
   if (navigator.canShare?.({ files: [new File([""], "a.png", { type: "image/png" })] })) raiz.querySelector("[data-rx-enviar]").hidden = false;
+  // raio-x novo: já sai procurando
+  if (!r.auto && !RX_BUSCA[id] && !Object.keys(r.marcas).length && achar(id).cidade) buscarRaiox(id);
 }
 
 /* ---------------------------------------------------------------- a página que vai para o cliente */

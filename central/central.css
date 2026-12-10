@@ -69,6 +69,11 @@ label.leve{margin:0}
 /* o raio-x: marcar à esquerda, a página do cliente à direita */
 .rx{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,420px);gap:18px;align-items:start}
 .rx>div>h2{margin-top:6px}
+.rx-busca{border-color:var(--royal);border-width:2px}
+.rx-busca p{margin:0 0 8px}
+.rx-busca.indo{background:var(--tom)}
+.rx-busca .leve{margin-right:16px}
+.rx-busca>.peq:last-child{margin:0}
 .rx-area h3{margin-bottom:8px}
 .rx-area .btn{min-height:34px;padding:5px 11px;font-size:13px}
 .rx-item{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 0;border-top:1px solid var(--linha);font-size:14px;margin-top:8px}
