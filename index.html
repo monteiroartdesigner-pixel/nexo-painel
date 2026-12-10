@@ -383,6 +383,7 @@ tbody tr{cursor:pointer;transition:background var(--t)} tbody tr:hover{backgroun
 <script src="assets/app-instalar.js?v=20261130g"></script>
 <script src="assets/fila-envio.js?v=20261208a"></script>
 <script src="assets/rodizio.js?v=20261126a"></script>
+<script src="assets/raiox360.js?v=1"></script>
 <script src="assets/vendedora.js?v=20261126a"></script>
 <script>
 "use strict";
@@ -758,22 +759,6 @@ function corpoCrm() {
 /* Quem pediu o raio-x pelo site Nexo 360 (mesmo nome que aparece no NEXO MASTER). */
 const ehNexo360 = e => (e.origem || e.dados?.origem) === "Nexo 360";
 const seloNexo360 = e => ehNexo360(e) ? `<span class="badge" style="background:#1D46C4;color:#fff" title="Pediu o raio-x pelo site Nexo 360">Nexo 360</span>` : "";
-function blocoRaioX(e) {
-  if (!ehNexo360(e)) return "";
-  const r = e.dados?.raio_x || {}, p = e.dados?.nexo360 || {};
-  const busca = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${e.nome} ${e.cidade || ""}`)}`;
-  const respostas = [["Contato", p.contato], ["Decide", p.decide], ["Aparece no Google", p.google], ["Caixa", p.caixa], ["Quando quer começar", p.quando], ["Origem", p.campanha || "Direto"]].filter(x => x[1]);
-  const zap = r.mensagem && e.whatsapp ? `<a class="btn sm pri" target="_blank" rel="noopener" href="https://wa.me/${esc(e.whatsapp)}?text=${encodeURIComponent(r.mensagem)}">${ic("wa")}Enviar raio-x</a>` : "";
-  return `<div class="card" style="display:grid;gap:8px;padding:14px">
-    <div class="row between"><b>Raio-X no Google</b>${seloNexo360(e)}</div>
-    <div class="peq t2">${respostas.map(([n, v]) => `<div><span class="muted">${n}:</span> ${esc(v)}</div>`).join("")}</div>
-    ${r.estado === "pronto" ? `${r.achou ? `<div class="peq"><b>${esc(r.nome)}</b> · ${esc(r.endereco)}</div>` : ""}
-      ${r.achou && !r.confere ? `<div class="alert warn">${ic("alert")}<div>O nome no Google é diferente. Confira se é a mesma empresa antes de enviar.</div></div>` : ""}
-      <div class="peq" style="white-space:pre-wrap;border-left:2px solid var(--primary);padding-left:10px">${esc(r.mensagem)}</div>`
-      : `<div class="peq muted">O raio-x automático ainda não foi montado${r.estado === "erro" ? " (o Google não respondeu)" : " (falta a chave do Google)"}. Veja o perfil da empresa e responda à mão.</div>`}
-    <div class="row">${zap}<a class="btn sm" target="_blank" rel="noopener" href="${hrefSeguro(r.mapa || busca)}">${ic("web")}Ver no Google</a></div>
-  </div>`;
-}
 function cardLead(e) {
   const t = tarefaDe(e), p = melhorPrio(e), rt = retornoDe(e), alerta = retornoVale(rt);
   return `<div class="kc${alerta ? " retorno " + tomRetorno(rt) : ""}${typeof cvDoLead === "function" && cvDoLead(e)?.nao_lida_humano ? " aguardando" : ""}" draggable="true" data-id="${e.id}" tabindex="0">
@@ -870,7 +855,7 @@ function pintarFicha(f) {
           ${!e.whatsapp && !e.email && !e.instagram ? `<span class="peq muted">Sem contato comercial público.</span>` : ""}
           ${msgDe(camps) && !e.whatsapp && !e.email && !e.instagram ? `<button class="btn sm" data-msg-sem-contato>${ic("copy")}Copiar mensagem</button><span class="peq muted" style="flex-basis:100%">A mensagem já está pronta: guarde para quando achar o contato.</span>` : ""}
         </div></div>
-      ${blocoRaioX(e)}
+      ${typeof rx360 === "function" ? rx360(e, pode) : ""}
       ${(() => { const dv = duvidaDe(e); if (!dv) return ""; return `<div class="alert warn" style="flex-direction:column;align-items:stretch">
         <div><b>${esc(dv.pergunta)}</b>${(dv.sinais || []).length ? `<div class="peq t2">O que a equipe viu: ${esc(dv.sinais.join(" · "))}</div>` : ""}
           <div class="peq t2">A mensagem só é escrita depois da sua resposta, na próxima rodada.</div></div>
@@ -887,6 +872,7 @@ function pintarFicha(f) {
   const bc = $("[data-add-contato]", d); if (bc) bc.onclick = () => modalContato(f, e);
   const fs = $("#fSt", d); if (fs) fs.onchange = async () => { await mudarStatus(e.id, fs.value); };
   if (typeof rodFichaLigar === "function") rodFichaLigar(d);
+  if (typeof rx360Ligar === "function") rx360Ligar(d, e);
   $$("[data-aba]", d).forEach(b => b.onclick = () => { fichaAba = b.dataset.aba; pintarFicha(f); });
   $$("[data-reg]", d).forEach(b => b.onclick = () => b.dataset.reg === "retorno" ? modalRetorno(f) : modalRegistro(f, b.dataset.reg));
   const responder = async resp => {
