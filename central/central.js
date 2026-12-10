@@ -17,6 +17,7 @@ const TIPOS = { post: "Post", carrossel: "Carrossel", reel: "Reel", story: "Stor
 const AGENTE_CASA = "00000000-0000-4000-a000-000000000101";   // as marcas da própria NEXO no NEXO Marketing
 const MARCAS = { nexo_rm: "@nexo.rm", prospect: "NEXO Prospect", varzea: "NEXO Várzea", sport: "NEXO Sport" };
 const ST_CASA = { rascunho: "Rascunho", revisar: "Para aprovar", pronto: "Aprovada", publicando: "Publicando", erro: "Com erro", publicado: "Publicada" };
+const QUADROS = { prospect: ["/", "NEXO Prospect"], marketing: ["/marketing.html", "NEXO Marketing: suas marcas"] };
 
 let D = { clientes: [], pedidos: [], posts: [], casa: null, semPosts: false }, ABA = "resumo";
 const F = { q: "", nivel: "", nota: "", mkt: "" };
@@ -38,11 +39,13 @@ async function rpc(nome, args) { const { data, error } = await sb.rpc(nome, args
 
 /* ---------------------------------------------------------------- entrada */
 function telaLogin() {
+  fecharQuadros();
   $("#app").innerHTML = `<div class="login"><div class="marca">Nexo <b>360</b></div><div class="card"><h1>Entrar na Central</h1><p class="peq">Use o mesmo e-mail e senha do Prospect.</p>
     <form id="fLogin"><label>E-mail<input type="email" name="email" autocomplete="username" required></label><label>Senha<input type="password" name="senha" autocomplete="current-password" required></label>
     <button class="btn pri" style="width:100%">Entrar</button><p class="erro" role="alert"></p></form></div></div>`;
 }
 function telaRecado(titulo, texto) {
+  fecharQuadros();
   $("#app").innerHTML = `<div class="login"><div class="card"><h1>${esc(titulo)}</h1><p class="peq">${esc(texto)}</p><div class="fila"><button class="btn pri" data-recarregar>Tentar de novo</button><button class="btn" data-sair>Sair</button></div></div></div>`;
 }
 async function carregar() {
@@ -170,7 +173,7 @@ function linhaPost(p, comCliente) {
     ? (c.whatsapp ? `<a class="btn" target="_blank" rel="noopener" href="${esc(`https://wa.me/${c.whatsapp}?text=${encodeURIComponent(textoAprovacao(p, c))}`)}">Mandar para aprovar</a>`
       : `<button class="btn" data-copiar-post="${esc(p.id)}">Copiar para aprovar</button>`) : "";
   return `<div class="linha" data-post="${esc(p.id)}"><div style="flex:1 1 220px;min-width:0"><b>${esc(p.titulo)}</b><div class="peq">${esc(info)}</div></div>
-    <div class="fila">${/^https?:\/\//i.test(p.link || "") ? `<a class="btn" target="_blank" rel="noopener" href="${esc(p.link)}">Ver arte</a>` : ""}${enviar}
+    <div class="fila">${p.status === "publicado" ? "" : `<a class="btn pri" href="#/arte/${esc(p.id)}">Criar arte</a>`}${/^https?:\/\//i.test(p.link || "") ? `<a class="btn" target="_blank" rel="noopener" href="${esc(p.link)}">Ver arte</a>` : ""}${enviar}
     <select data-post-status="${esc(p.id)}" aria-label="Situação de ${esc(p.titulo)}" style="width:auto;margin:0">${Object.entries(POST_ST).map(([k, v]) => opc(k, v[0], p.status)).join("")}</select>
     <button class="btn" data-editar-post="${esc(p.id)}">Editar</button></div></div>`;
 }
@@ -180,17 +183,23 @@ function gruposDePosts(lista, comCliente) {
     feitos = lista.filter(p => p.status === "publicado").sort((a, b) => String(b.data).localeCompare(String(a.data))).slice(0, 10);
   return bloco("Esperando aprovação ou ajuste", emAberto, comCliente, "Nada esperando.") + bloco("Programados", fila, comCliente, "Nenhum post programado.") + bloco("Publicados", feitos, comCliente, "Ainda nada publicado.");
 }
+const paraRever = () => (D.casa || []).filter(x => x.status === "revisar" || x.status === "erro");
+function abasDoMarketing(marcas) {
+  const n = paraRever().length;
+  return `<nav class="abas" aria-label="Partes do Marketing"><a href="#/marketing" ${marcas ? "" : 'aria-current="page"'}>Posts dos clientes</a><a href="#/marketing/marcas" ${marcas ? 'aria-current="page"' : ""}>Minhas marcas${n ? ` (${n} para aprovar)` : ""}</a></nav>`;
+}
 function marcasDaNexo() {
-  const link = `<a class="btn pri" href="https://nexoprospect.com/marketing" target="_blank" rel="noopener">Abrir o NEXO Marketing</a>`;
+  const link = `<a class="btn pri" href="#/marketing/marcas">Aprovar aqui</a>`;
   if (!D.casa) return `<div class="card"><h2>Suas marcas (NEXO Marketing)</h2><p class="peq">Não deu para carregar as peças agora.</p>${link}</div>`;
-  const rever = D.casa.filter(x => x.status === "revisar" || x.status === "erro");
+  const rever = paraRever();
   return `<div class="card"><div class="topo"><div><h2>Suas marcas (NEXO Marketing)</h2><p class="peq" style="margin-top:0">${rever.length ? `${rever.length} ${rever.length === 1 ? "peça esperando" : "peças esperando"} a sua aprovação.` : "Nenhuma peça esperando por você."}</p></div>${link}</div>
     ${rever.slice(0, 6).map(x => `<div class="linha"><div style="flex:1 1 220px;min-width:0"><b>${esc(x.pauta || "Peça sem título")}</b><div class="peq">${esc([MARCAS[x.marca] || x.marca, TIPOS[x.formato] || x.formato, x.agendado_para ? dataBR(new Date(x.agendado_para).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" })) : ""].filter(Boolean).join(" · "))}</div></div>${selo(ST_CASA[x.status] || x.status, x.status === "erro" ? "bad" : "warn")}</div>`).join("")}</div>`;
 }
 function vMarketing() {
-  if (D.semPosts) return `<h1>Marketing</h1><p class="sub">Os posts dos clientes.</p><div class="card"><p><b>Falta ligar o banco do Marketing.</b></p><p class="peq">Os posts dos clientes aparecem aqui depois disso.</p></div>${marcasDaNexo()}`;
+  if (D.semPosts) return `<h1>Marketing</h1><p class="sub">Os posts dos clientes.</p>${abasDoMarketing()}<div class="card"><p><b>Falta ligar o banco do Marketing.</b></p><p class="peq">Os posts dos clientes aparecem aqui depois disso.</p></div>${marcasDaNexo()}`;
   const lista = D.posts.filter(p => achar(p.cliente_id) && (!F.mkt || p.cliente_id === F.mkt));
   return `<div class="topo"><div><h1>Marketing</h1><p class="sub">Os posts de todos os clientes. Nada é publicado sozinho.</p></div>${D.clientes.length ? `<button class="btn pri" data-novo-post="${esc(F.mkt)}">Novo post</button>` : ""}</div>
+    ${abasDoMarketing()}
     ${D.clientes.length ? `<div class="filtros"><select id="fmkt" aria-label="Cliente">${opc("", "Todos os clientes", F.mkt)}${D.clientes.map(c => opc(c.id, c.nome, F.mkt)).join("")}</select></div>${gruposDePosts(lista, true)}`
       : `<div class="card"><p><b>Cadastre o primeiro cliente para planejar os posts dele.</b></p><button class="btn pri" data-novo>Cadastrar cliente</button></div>`}
     ${marcasDaNexo()}`;
@@ -209,7 +218,7 @@ function janelaPost(p, clienteId) {
     <label>Legenda<textarea name="legenda" maxlength="2200">${esc(x.legenda)}</textarea></label>
     ${campo("Link da arte ou do vídeo", "link", x.link, 'type="url" placeholder="https://" maxlength="600"')}
     <label>Situação<select name="status">${Object.entries(POST_ST).map(([k, v]) => opc(k, v[0], x.status)).join("")}</select></label>
-    <div class="fila"><button class="btn pri">Salvar post</button><button type="button" class="btn" data-fechar>Cancelar</button>${p ? `<button type="button" class="btn perigo" data-excluir-post="${esc(p.id)}">Excluir</button>` : ""}</div></form>`);
+    <div class="fila"><button class="btn pri">Salvar post</button><button class="btn" name="depois" value="arte">Salvar e criar arte</button><button type="button" class="btn" data-fechar>Cancelar</button>${p ? `<button type="button" class="btn perigo" data-excluir-post="${esc(p.id)}">Excluir</button>` : ""}</div></form>`);
 }
 async function salvarPost(id, dados, ok, botao) {
   if (botao) botao.disabled = true;
@@ -224,14 +233,30 @@ async function salvarPost(id, dados, ok, botao) {
 }
 
 /* ---------------------------------------------------------------- casca e navegação */
-const rota = () => { const [t, id] = location.hash.replace(/^#\//, "").split("/"); return { t: ["clientes", "cliente", "marketing"].includes(t) ? t : "hoje", id }; };
+const rota = () => { const [t, id] = location.hash.replace(/^#\//, "").split("/"); return { t: ["clientes", "cliente", "marketing", "prospect", "arte"].includes(t) ? t : "hoje", id }; };
+// Prospect e Marketing por dentro da Central: cada um abre uma vez e depois só aparece ou some.
+function mostrarQuadro(qual) {
+  const caixa = $("#quadros");
+  if (qual && !$(`iframe[data-quadro="${qual}"]`, caixa)) {
+    const f = document.createElement("iframe");
+    f.dataset.quadro = qual; f.title = QUADROS[qual][1]; f.allow = "clipboard-write; web-share"; f.src = QUADROS[qual][0];
+    caixa.append(f);
+  }
+  caixa.hidden = !qual; caixa.className = qual || "";
+  for (const f of caixa.children) f.hidden = f.dataset.quadro !== qual;
+}
+function fecharQuadros() { const caixa = $("#quadros"); caixa.innerHTML = ""; caixa.hidden = true; }
 function desenhar() {
   const r = rota(), n = afazeres().length;
+  const quadro = r.t === "prospect" ? "prospect" : r.t === "marketing" && r.id === "marcas" ? "marketing" : null;
   const item = (k, nome, atual, extra = "") => `<a href="#/${k}" ${atual ? 'aria-current="page"' : ""}><span>${nome}</span>${extra}</a>`;
   const esperando = D.posts.filter(p => p.status === "aprovar" && achar(p.cliente_id)).length;
-  $("#app").innerHTML = `<div class="casca"><aside><div class="marca">Nexo <b>360</b></div><nav aria-label="Menu principal">${item("hoje", "Hoje", r.t === "hoje", n ? `<span class="conta">${n}</span>` : "")}${item("clientes", "Clientes", r.t === "clientes" || r.t === "cliente")}${item("marketing", "Marketing", r.t === "marketing", esperando ? `<span class="conta">${esperando}</span>` : "")}</nav>
-    <div class="fim"><a href="https://nexoprospect.com" target="_blank" rel="noopener"><span><span class="so-pc">Abrir o </span>Prospect</span></a><button class="sair" data-sair>Sair</button></div></aside>
-    <main>${r.t === "cliente" ? vCliente(r.id) : r.t === "clientes" ? vClientes() : r.t === "marketing" ? vMarketing() : vHoje()}</main></div>`;
+  const tela = r.t === "prospect" ? "" : quadro === "marketing" ? abasDoMarketing(true) : r.t === "arte" ? vArte(r.id) : r.t === "cliente" ? vCliente(r.id) : r.t === "clientes" ? vClientes() : r.t === "marketing" ? vMarketing() : vHoje();
+  $("#app").innerHTML = `<div class="casca${quadro ? " embutido" : ""}"><aside><div class="marca">Nexo <b>360</b></div><nav aria-label="Menu principal">${item("hoje", "Hoje", r.t === "hoje", n ? `<span class="conta">${n}</span>` : "")}${item("clientes", "Clientes", r.t === "clientes" || r.t === "cliente")}${item("marketing", "Marketing", r.t === "marketing" || r.t === "arte", esperando ? `<span class="conta">${esperando}</span>` : "")}${item("prospect", "Prospect", r.t === "prospect")}</nav>
+    <div class="fim"><button class="sair" data-sair>Sair</button></div></aside>
+    <main>${tela}</main></div>`;
+  mostrarQuadro(quadro);
+  if (r.t === "arte") montarArte(r.id);
 }
 async function salvar(id, dados, ok, botao) {
   if (botao) botao.disabled = true;
@@ -255,7 +280,7 @@ const paraCentavos = t => { const s = String(t).trim(); if (!s) return ""; const
 
 document.addEventListener("submit", async ev => {
   ev.preventDefault();
-  const f = ev.target, tipo = f.dataset.form, botao = f.querySelector("button:not([type=button])"), v = Object.fromEntries(new FormData(f));
+  const f = ev.target, tipo = f.dataset.form, botao = ev.submitter || f.querySelector("button:not([type=button])"), v = Object.fromEntries(new FormData(f));
   if (f.id === "fLogin") {
     botao.disabled = true;
     const { error } = await sb.auth.signInWithPassword({ email: v.email, password: v.senha });
@@ -263,7 +288,12 @@ document.addEventListener("submit", async ev => {
     return carregar();
   }
   if (tipo === "novo") { const c = await salvar(null, v, "Cliente cadastrado.", botao); if (c) { $("#janela").close(); ABA = "resumo"; location.hash = "#/cliente/" + c.id; desenhar(); } return; }
-  if (tipo === "post") { if (await salvarPost(f.dataset.id || null, v, "Post salvo.", botao)) { $("#janela").close(); desenhar(); } return; }
+  if (tipo === "post") {
+    const p = await salvarPost(f.dataset.id || null, v, "Post salvo.", botao);
+    if (p) { $("#janela").close(); if (ev.submitter?.value === "arte") location.hash = "#/arte/" + p.id; else desenhar(); }
+    return;
+  }
+  if (tipo === "arte") { await salvarPost(f.dataset.id, { legenda: v.legenda }, "Legenda salva no post.", botao); botao.disabled = false; return; }
   const id = rota().id;
   if (tipo === "passo") { if (await salvar(id, v, "Próximo passo salvo.", botao)) desenhar(); return; }
   if (tipo === "dados") { if (await salvar(id, v, "Dados salvos.", botao)) desenhar(); return; }

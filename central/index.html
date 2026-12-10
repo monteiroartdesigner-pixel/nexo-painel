@@ -7,13 +7,16 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://rtjcvvjmmljizkjnztlb.supabase.co; img-src 'self' data:; base-uri 'none'; form-action 'self'">
 <title>Central Nexo 360</title>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="central.css">
+<link rel="stylesheet" href="central.css?v=20261210c">
 </head>
 <body>
 <div id="app"><p class="carregando">Carregando…</p></div>
+<!-- Prospect e Marketing abrem aqui dentro (mesmo endereço, mesmo login). Fica fora do #app para não recarregar a cada clique. -->
+<div id="quadros" hidden></div>
 <div id="avisos" aria-live="polite"></div>
 <dialog id="janela"></dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o" crossorigin="anonymous"></script>
-<script src="central.js"></script>
+<script src="arte.js?v=20261210c"></script>
+<script src="central.js?v=20261210c"></script>
 </body>
 </html>
