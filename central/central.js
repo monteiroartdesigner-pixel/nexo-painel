@@ -1,6 +1,7 @@
 /* Central Nexo 360: Hoje, marketing das empresas, funil de clientes, ficha e contrato.
    Mesmo login do Prospect. Banco: nexo360_painel, nexo360_salvar_cliente, nexo360_importar_pedido, nexo360_excluir_cliente,
-   nexo360_posts, nexo360_salvar_post, nexo360_excluir_post, nexo360_arte e, só para ler as marcas da NEXO, nexo_conteudos. */
+   nexo360_posts, nexo360_salvar_post, nexo360_excluir_post, nexo360_arte, nexo360_links, nexo360_link_novo (o link em que o
+   cliente aprova sozinho, página aprovar.html) e, só para ler as marcas da NEXO, nexo_conteudos. */
 "use strict";
 const URL_BANCO = "https://rtjcvvjmmljizkjnztlb.supabase.co";
 const CHAVE_PUBLICA = "sb_publishable_wInsjqMkI_MVpK8zJFbfeg_A-SPDB6y";   // chave pública (a mesma do Prospect)
@@ -19,7 +20,7 @@ const AGENTE_CASA = "00000000-0000-4000-a000-000000000101";   // as marcas da pr
 const QUADROS = { prospect: ["/", "NEXO Prospect"], marketing: ["/marketing.html", "NEXO Marketing: suas marcas"] };
 const CORES = ["#1d46c4", "#8a3b12", "#0b6b45", "#7a1f6b", "#a3131c", "#0f6e7e", "#6b5200", "#3b3f9e"];
 
-let D = { clientes: [], pedidos: [], posts: [], casa: null, semPosts: false }, ABA = "resumo", EMPRESA = "";
+let D = { clientes: [], pedidos: [], posts: [], casa: null, links: null, semPosts: false }, ABA = "resumo", EMPRESA = "";
 try { EMPRESA = localStorage.getItem("c360.empresa") || ""; } catch { /* sem armazenamento: começa em todas */ }
 const F = { q: "", nivel: "", nota: "" };
 
@@ -66,9 +67,10 @@ async function carregar() {
   try {
     const painel = await rpc("nexo360_painel", {});
     // O Marketing é um extra: se falhar, o resto da Central continua funcionando.
-    const [posts, casa] = await Promise.allSettled([rpc("nexo360_posts", {}), rpc("nexo_conteudos", { p_agente: AGENTE_CASA })]);
+    const [posts, casa, links] = await Promise.allSettled([rpc("nexo360_posts", {}), rpc("nexo_conteudos", { p_agente: AGENTE_CASA }), rpc("nexo360_links", {})]);
     D = { ...painel, posts: posts.status === "fulfilled" ? posts.value || [] : [], semPosts: posts.status === "rejected",
-      casa: casa.status === "fulfilled" && Array.isArray(casa.value) ? casa.value : null };
+      casa: casa.status === "fulfilled" && Array.isArray(casa.value) ? casa.value : null,
+      links: links.status === "fulfilled" ? links.value || {} : null };
     if (EMPRESA && !achar(EMPRESA)) escolherEmpresa("");
   }
   catch (e) {
@@ -202,8 +204,22 @@ function vCliente(id) {
 }
 
 /* ---------------------------------------------------------------- Marketing */
+// O link em que o cliente aprova sozinho. Vazio enquanto o banco dele não estiver ligado.
+const linkDe = c => D.links?.[c.id] ? new URL("aprovar.html", location.href).href + "#" + D.links[c.id] : "";
+const oi = c => `Oi${c.contato ? ", " + c.contato.split(" ")[0] : ""}!`;
+const zapDe = (c, texto) => `https://wa.me/${c.whatsapp}?text=${encodeURIComponent(texto)}`;
 function textoAprovacao(p, c) {
-  return `Oi${c.contato ? ", " + c.contato.split(" ")[0] : ""}! Segue o ${TIPOS[p.tipo].toLowerCase()}${p.data ? " do dia " + dataBR(p.data) : ""} para você aprovar:\n\n${p.titulo}${p.legenda ? "\n\n" + p.legenda : ""}${p.link ? "\n\n" + p.link : ""}\n\nPosso publicar?`;
+  const oque = `o ${TIPOS[p.tipo].toLowerCase()}${p.data ? " do dia " + dataBR(p.data) : ""}`, link = linkDe(c);
+  if (link) return `${oi(c)} Segue ${oque} para você aprovar: ${p.titulo}\n\nAbra o link, veja como ficou e toque em Aprovar ou Pedir ajuste:\n${link}`;
+  return `${oi(c)} Segue ${oque} para você aprovar:\n\n${p.titulo}${p.legenda ? "\n\n" + p.legenda : ""}${p.link ? "\n\n" + p.link : ""}\n\nPosso publicar?`;
+}
+function caixaLink(c) {
+  const link = linkDe(c);
+  if (!link) return "";
+  const n = D.posts.filter(p => p.cliente_id === c.id && p.status === "aprovar").length;
+  const texto = `${oi(c)} Aqui você vê os posts e aprova pelo celular:\n${link}`;
+  return `<div class="folha link-cliente"><div><h2>Link de aprovação: ${esc(c.nome)}</h2><p class="peq">O cliente abre sem senha, vê a arte e responde. ${n ? plural(n, "post esperando", "posts esperando") + "." : "Nenhum post esperando agora."}</p></div>
+    <div class="fila"><button class="btn pri" data-copiar-link="${esc(c.id)}">Copiar link</button>${c.whatsapp ? `<a class="btn" target="_blank" rel="noopener" href="${esc(zapDe(c, texto))}">Mandar no WhatsApp</a>` : ""}<a class="leve" target="_blank" rel="noopener" href="${esc(link)}">Ver como o cliente vê</a><button class="leve" data-trocar-link="${esc(c.id)}">Trocar link</button></div></div>`;
 }
 function cardPost(p) {
   const c = achar(p.cliente_id);
@@ -211,15 +227,15 @@ function cardPost(p) {
   const id = esc(p.id), tem = Boolean(p.miniatura), atrasado = p.data && p.data < hoje() && p.status !== "publicado";
   const figura = tem ? `<button class="arte-post" data-ver-arte="${id}" aria-label="Ver grande a arte de ${esc(p.titulo)}"><img src="${esc(p.miniatura)}" alt=""></button>`
     : `<a class="arte-post sem" href="#/arte/${id}" style="--cor:${esc(corDe(c))}"><span>Sem arte</span></a>`;
-  const zap = (rotulo, classe) => c.whatsapp ? `<a class="${classe}" target="_blank" rel="noopener" data-enviado="${id}" href="${esc(`https://wa.me/${c.whatsapp}?text=${encodeURIComponent(textoAprovacao(p, c))}`)}">${rotulo}</a>`
-    : `<button class="${classe}" data-copiar-post="${id}">Copiar texto para o cliente</button>`;
+  const zap = (rotulo, classe) => c.whatsapp ? `<a class="${classe}" target="_blank" rel="noopener" data-enviado="${id}" href="${esc(zapDe(c, textoAprovacao(p, c)))}">${rotulo}</a>`
+    : `<button class="${classe}" data-copiar-post="${id}">Copiar mensagem para o cliente</button>`;
   const editor = classe => `<a class="${classe}" href="#/arte/${id}">${tem ? "Mudar a arte" : "Criar arte"}</a>`;
   const pronta = `<label class="leve arquivo">${tem ? "Trocar por arte pronta" : "Enviar arte pronta"}<input type="file" accept="image/*" data-pronta="${id}"></label>`;
   const imagem = tem ? `<button class="leve" data-copiar-arte="${id}">Copiar imagem</button><button class="leve" data-baixar-arte="${id}">Baixar</button>` : "";
   const situacao = (para, rotulo, classe) => `<button class="${classe}" data-situacao="${para}" data-p="${id}">${rotulo}</button>`;
   const [fortes, leves] = {
-    ideia: tem ? [zap("Mandar para aprovar", "btn pri"), imagem + editor("leve")] : [editor("btn pri"), pronta + zap("Mandar só o texto", "leve")],
-    aprovar: [situacao("aprovado", "Aprovar", "btn pri") + `<button class="btn" data-ajuste="${id}">Pedir ajuste</button>`, zap("Mandar de novo", "leve") + imagem + editor("leve")],
+    ideia: tem ? [zap("Mandar para aprovar", "btn pri"), imagem + editor("leve")] : [editor("btn pri"), pronta + zap(linkDe(c) ? "Mandar sem arte" : "Mandar só o texto", "leve")],
+    aprovar: [situacao("aprovado", "Aprovar", "btn pri") + `<button class="btn" data-ajuste="${id}">Pedir ajuste</button>`, zap("Mandar de novo", "leve") + (linkDe(c) ? `<button class="leve" data-copiar-link="${esc(c.id)}">Copiar link</button>` : "") + imagem + editor("leve")],
     ajustar: [editor("btn pri") + zap("Mandar de novo", "btn"), pronta + situacao("aprovado", "Aprovar assim", "leve")],
     aprovado: [situacao("publicado", "Já publiquei", "btn pri") + (p.legenda ? `<button class="btn" data-copiar-legenda-post="${id}">Copiar legenda</button>` : ""), imagem || editor("leve")],
     publicado: ["", imagem],
@@ -229,6 +245,7 @@ function cardPost(p) {
     <h3>${esc(p.titulo)}</h3>
     <p class="meta">${selo(POST_ST[p.status][0], POST_ST[p.status][1])}<span class="${atrasado ? "ruim" : ""}">${TIPOS[p.tipo]} · ${p.data ? (atrasado ? "atrasado, era " : "") + dataBR(p.data) : "sem data"}</span></p>
     ${p.status === "ajustar" && p.observacao ? `<p class="recado">Pediu: ${esc(p.observacao)}</p>` : ""}
+    ${p.status === "aprovado" && /^Cliente aprovou/.test(p.observacao || "") ? `<p class="recado bom">${esc(p.observacao)}</p>` : ""}
     ${p.legenda ? `<p class="legenda">${esc(p.legenda)}</p>` : ""}
     ${fortes ? `<div class="fila">${fortes}</div>` : ""}
     <div class="fila leves">${leves}${/^https?:\/\//i.test(p.link || "") ? `<a class="leve" target="_blank" rel="noopener" href="${esc(p.link)}">Abrir link</a>` : ""}<button class="leve" data-editar-post="${id}">Editar</button></div></div></article>`;
@@ -246,10 +263,11 @@ function vMarketing(aba) {
   if (!D.clientes.length) return `${cabeca}<div class="vazio-tela"><p><b>Cadastre a primeira empresa para planejar os posts dela.</b></p><button class="btn pri" data-novo>Cadastrar empresa</button></div>`;
   const meus = D.posts.filter(p => achar(p.cliente_id) && daEmpresa(p.cliente_id));
   const lista = ordenar(meus.filter(p => ABAS_MKT[aba][1].includes(p.status)), aba);
-  if (lista.length) return `${cabeca}<div class="posts">${lista.map(cardPost).join("")}</div>`;
+  const doCliente = EMPRESA && aba === "aprovar" ? caixaLink(achar(EMPRESA)) : "";
+  if (lista.length) return `${cabeca}${doCliente}<div class="posts">${lista.map(cardPost).join("")}</div>`;
   const aFazer = meus.filter(p => p.status === "ideia").length;
   const vazio = { aprovar: "Nada esperando aprovação.", fazer: "Nenhum post a fazer.", aprovados: "Nenhum post aprovado esperando para sair.", publicados: "Ainda nada publicado." }[aba];
-  return `${cabeca}<div class="vazio-tela"><p><b>${vazio}</b></p>${aba === "aprovar" && aFazer ? `<a class="btn pri" href="#/marketing/fazer">Ver ${plural(aFazer, "post a fazer", "posts a fazer")}</a>` : `<button class="btn pri" data-novo-post="">Novo post</button>`}</div>`;
+  return `${cabeca}${doCliente}<div class="vazio-tela"><p><b>${vazio}</b></p>${aba === "aprovar" && aFazer ? `<a class="btn pri" href="#/marketing/fazer">Ver ${plural(aFazer, "post a fazer", "posts a fazer")}</a>` : `<button class="btn pri" data-novo-post="">Novo post</button>`}</div>`;
 }
 function abaMarketing(c) {
   if (D.semPosts) return `<div class="vazio-tela"><p><b>Falta ligar o banco do Marketing.</b></p></div>`;
@@ -261,7 +279,7 @@ function abaMarketing(c) {
     return aba === "publicados" ? `<details class="resto"><summary>Publicados (${l.length})</summary>${posts}</details>` : `<h2>${nome}</h2>${posts}`;
   }).join("");
   return `<div class="topo meta90"><div><h2>${plural(feitos, "post publicado", "posts publicados")}</h2><p class="peq">Meta dos primeiros 90 dias: 36.${c.servicos?.includes("instagram") ? "" : " O Instagram não está no contrato deste cliente."}</p></div><button class="btn pri" data-novo-post="${esc(c.id)}">Novo post</button></div>
-    <progress max="36" value="${Math.min(36, feitos)}" aria-label="Posts publicados da meta de 36"></progress>${grupos || `<div class="vazio-tela"><p><b>Nenhum post ainda.</b></p></div>`}`;
+    <progress max="36" value="${Math.min(36, feitos)}" aria-label="Posts publicados da meta de 36"></progress>${caixaLink(c)}${grupos || `<div class="vazio-tela"><p><b>Nenhum post ainda.</b></p></div>`}`;
 }
 function janelaPost(p, clienteId, dia) {
   const x = p || { cliente_id: clienteId || EMPRESA || "", tipo: "post", status: "ideia", data: dia || "" };
@@ -351,6 +369,7 @@ async function salvar(id, dados, ok, botao) {
     const c = await rpc("nexo360_salvar_cliente", { p_id: id, p_dados: dados });
     const i = D.clientes.findIndex(x => x.id === c.id);
     if (i < 0) D.clientes.unshift(c); else D.clientes[i] = c;
+    if (D.links && !D.links[c.id]) D.links = await rpc("nexo360_links", {}).catch(() => D.links);
     if (ok) avisar(ok);
     return c;
   } catch (e) { avisar(msgErro(e), true); if (botao) botao.disabled = false; return null; }
@@ -427,8 +446,22 @@ document.addEventListener("click", async ev => {
   }
   if ((el = q("[data-copiar-post]"))) {
     const p = acharPost(el.dataset.copiarPost);
-    try { await navigator.clipboard.writeText(textoAprovacao(p, achar(p.cliente_id))); avisar("Texto copiado. Cole na conversa com o cliente."); }
-    catch { avisar("Não deu para copiar. Abra o post e copie a legenda.", true); }
+    try { await navigator.clipboard.writeText(textoAprovacao(p, achar(p.cliente_id))); avisar("Mensagem copiada. Cole na conversa com o cliente."); }
+    catch { return avisar("Não deu para copiar. Abra o post e copie a legenda.", true); }
+    // Com o link, o cliente só enxerga o post depois que ele está em "Para aprovar".
+    if (D.links && ["ideia", "ajustar"].includes(p.status) && await salvarPost(p.id, { status: "aprovar" })) desenhar();
+    return;
+  }
+  if ((el = q("[data-copiar-link]"))) {
+    try { await navigator.clipboard.writeText(linkDe(achar(el.dataset.copiarLink))); avisar("Link copiado. Cole na conversa com o cliente."); }
+    catch { avisar("Não deu para copiar. Use Mandar no WhatsApp.", true); }
+    return;
+  }
+  if ((el = q("[data-trocar-link]"))) {   // dois cliques, porque o link antigo para de funcionar
+    if (!el.dataset.certeza) { el.dataset.certeza = "1"; el.textContent = "Clique de novo: o link antigo para de funcionar"; return; }
+    el.disabled = true;
+    try { D.links[el.dataset.trocarLink] = (await rpc("nexo360_link_novo", { p_cliente: el.dataset.trocarLink })).token; avisar("Link novo criado. Mande de novo para o cliente."); desenhar(); }
+    catch (e) { el.disabled = false; avisar(msgErro(e), true); }
     return;
   }
   if ((el = q("[data-copiar-legenda-post]"))) {
