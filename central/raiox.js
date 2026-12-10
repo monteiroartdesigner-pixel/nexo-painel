@@ -149,8 +149,8 @@ async function buscarRaiox(id) {
     if (e.instagram) marcar("r_perfil", "tem");
     if (!r.site && RX_SEM_SITE.test(e.presenca_digital || "")) { marcar("s_tem", "falta"); marcar("s_whats", "falta"); }
   }
-  // ainda não foi pesquisada: vai para o robô, uma vez só
-  if (!e?.presenca_digital && !r.pedido && c.cidade) await pedirAoRobo(c, r);
+  // não achou na hora (nem no Prospect, nem no Google): vai para o robô, uma vez só
+  if (!e?.presenca_digital && data?.google?.estado !== "achou" && !r.pedido && c.cidade) await pedirAoRobo(c, r);
   if (!data && !e && !r.pedido) { RX_BUSCA[id] = "falhou"; return atualizarRaiox(id); }
   delete RX_BUSCA[id];
   // o contato e o ramo que o Prospect achou completam a ficha
