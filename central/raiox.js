@@ -6,27 +6,44 @@
 "use strict";
 // item: [chave, o que conferir, frase quando tem, frase quando falta]
 const RX_AREAS = [
-  { id: "google", nome: "Google", entrega: "Perfil do Google e avaliações", fazer: "Arrumar o perfil no Google e juntar avaliações de clientes", itens: [
+  { id: "google", nome: "Google", entrega: "Perfil do Google e avaliações", quando: "No primeiro mês", itens: [
     ["g_aparece", "Aparece no Google", "A empresa aparece no Google", "A empresa não aparece no Google"],
     ["g_dados", "Endereço, horário e telefone certos", "Endereço, horário e telefone no Google", "Endereço, horário ou telefone faltando no Google"],
     ["g_fotos", "Fotos do lugar e do trabalho", "Fotos no perfil do Google", "Poucas fotos no perfil do Google"],
     ["g_avaliacoes", "20 avaliações ou mais, com nota boa", "Boas avaliações de clientes", "Poucas avaliações de clientes"]] },
-  { id: "site", nome: "Site", entrega: "Site de uma página", fazer: "Colocar no ar um site de uma página com botão de WhatsApp", itens: [
+  { id: "site", nome: "Site", entrega: "Site de uma página", quando: "No primeiro mês", itens: [
     ["s_tem", "Tem site no ar", "Site no ar", "Não tem site no ar"],
     ["s_whats", "Abre bem no celular e tem botão de WhatsApp", "Site com botão de WhatsApp", "Sem site que abra bem no celular e chame no WhatsApp"]] },
-  { id: "redes", nome: "Redes sociais", entrega: "Instagram (3 posts por semana e stories)", fazer: "Deixar o Instagram em dia, com três posts por semana", itens: [
+  { id: "redes", nome: "Redes sociais", entrega: "Instagram (3 posts por semana e stories)", quando: "A partir do segundo mês", itens: [
     ["r_perfil", "Tem Instagram da empresa", "Instagram da empresa", "Sem Instagram da empresa"],
     ["r_posta", "Posta toda semana", "Instagram com posts toda semana", "Instagram sem posts toda semana"],
     ["r_bio", "A bio diz o que faz e leva ao WhatsApp", "Bio que leva o cliente ao WhatsApp", "A bio do Instagram não leva o cliente ao WhatsApp"]] },
-  { id: "atendimento", nome: "Atendimento e vendas", entrega: "NEXO Prospect (funil, orçamento em PDF e lembretes)", fazer: "Organizar os contatos e orçamentos para nenhum ficar sem resposta", itens: [
+  { id: "atendimento", nome: "Atendimento e vendas", entrega: "NEXO Prospect (funil, orçamento em PDF e lembretes)", quando: "No primeiro mês", itens: [
     ["a_whats", "WhatsApp Business da empresa", "WhatsApp Business da empresa", "Sem WhatsApp Business da empresa"],
     ["a_controle", "Anota os contatos e retorna os orçamentos", "Controle dos contatos e orçamentos", "Contatos e orçamentos sem controle de retorno"],
     ["a_prospec", "Busca clientes além da indicação", "Busca ativa de novos clientes", "Os clientes chegam quase só por indicação"]] },
-  { id: "anuncios", nome: "Anúncios", entrega: "Anúncios no Google e no Instagram (a partir do dia 31)", fazer: "Ligar os anúncios, depois que o Google e as redes estiverem em ordem", itens: [
+  { id: "anuncios", nome: "Anúncios", entrega: "Anúncios no Google e no Instagram (a partir do dia 31)", quando: "A partir do segundo mês", itens: [
     ["t_meta", "Anúncio no Instagram ou Facebook", "Anúncios no Instagram e Facebook", "Sem anúncio no Instagram e Facebook"],
     ["t_google", "Anúncio no Google", "Anúncios no Google", "Sem anúncio no Google"]] },
 ];
 const RX_TOTAL = RX_AREAS.reduce((n, a) => n + a.itens.length, 0);
+// O que a NEXO faz em cada ponto que falta. Só o que está no pacote do Nexo 360.
+const RX_SOLUCAO = {
+  g_aparece: "Criar e verificar o perfil da empresa no Google",
+  g_dados: "Corrigir endereço, horário e telefone no Google",
+  g_fotos: "Colocar fotos do lugar e do trabalho no perfil do Google",
+  g_avaliacoes: "Programa de avaliações: pedir para quem já é cliente avaliar",
+  s_tem: "Site de uma página no ar, bom no celular e com botão de WhatsApp",
+  s_whats: "Site que abre bem no celular, com botão de WhatsApp",
+  r_perfil: "Criar o Instagram da empresa",
+  r_posta: "Três posts por semana e stories, feitos pela NEXO",
+  r_bio: "Escrever a bio com o que a empresa faz e o link do WhatsApp",
+  a_whats: "Passar o WhatsApp da empresa para o WhatsApp Business",
+  a_controle: "NEXO Prospect: funil dos contatos, orçamento em PDF e lembrete de retorno",
+  a_prospec: "Busca ativa de clientes a partir do segundo mês: pelo menos 2 empresas por mês",
+  t_meta: "Anúncio no Instagram e Facebook, depois que o Google e as redes estiverem em ordem",
+  t_google: "Anúncio no Google, depois que o perfil e as avaliações estiverem em ordem",
+};
 const RX = {};   // o que está na tela, por empresa
 const RX_BUSCA = {};   // busca automática por empresa: "indo" ou "falhou"
 const RX_CONFERIDO = new Set();   // empresas cuja resposta do robô já foi conferida nesta visita
@@ -52,12 +69,25 @@ function resumoRx(r) {
   const bons = areas.flatMap(a => a.tem.map(i => i[2])), faltam = areas.flatMap(a => a.falta.map(i => i[3]));
   return { areas, bons, faltam, vistos: bons.length + faltam.length, precisa: areas.filter(a => a.falta.length) };
 }
+// A solução de cada ponto que falta numa área, com os números do próprio cliente quando há.
+function solucoes(a, r) {
+  // sem site, "abre no celular" já está dentro da solução do site
+  return a.falta.filter(([k]) => !(k === "s_whats" && r.marcas.s_tem === "falta")).map(([k, , , problema]) => {
+    const n = parseInt(r.avaliacoes, 10);
+    return { problema, solucao: k === "g_avaliacoes" && n < 20 ? `Programa de avaliações, para sair de ${n} e chegar a 20 em 90 dias` : RX_SOLUCAO[k] };
+  });
+}
+function caixaSolucao(a, r) {
+  if (!a.falta.length) return `<p class="peq">${a.vistos ? "Em ordem no que foi visto." : "Marque os itens para ver a solução."}</p>`;
+  return `<h4>A NEXO resolve</h4><ul>${solucoes(a, r).map(x => `<li>${esc(x.solucao)}</li>`).join("")}</ul><p class="peq">${esc(a.entrega)}<br>${a.quando}</p>`;
+}
 const noGoogle = r => [r.nota.trim() && `nota ${r.nota.trim().replace(".", ",")}`, r.avaliacoes.trim() && `${r.avaliacoes.trim()} ${r.avaliacoes.trim() === "1" ? "avaliação" : "avaliações"}`].filter(Boolean).join(" · ");
 
 function textoRaiox(c, r) {
   const s = resumoRx(r), linhas = [`${oi(c)} Aqui é o Ricardo, da NEXO. Fiz o raio-x da ${c.nome}.`];
   if (s.bons.length) linhas.push("", "*O que você já tem:*", ...s.bons.map(f => `✅ ${f}`));
-  if (s.faltam.length) linhas.push("", "*O que está faltando:*", ...s.faltam.map(f => `⚠️ ${f}`), "", "*Como o Nexo 360 resolve:*", ...s.precisa.map(a => `• ${a.entrega}`));
+  if (s.faltam.length) linhas.push("", "*O que está faltando e como o Nexo 360 resolve:*",
+    ...s.precisa.flatMap(a => solucoes(a, r)).flatMap(x => ["", `⚠️ ${x.problema}`, `➡️ ${x.solucao}`]));
   linhas.push("", "Posso te explicar numa conversa rápida?");
   return linhas.join("\n");
 }
@@ -73,14 +103,28 @@ function enderecoDoSite(t) {
 }
 function linksRx(area, c, r) {
   const q = encodeURIComponent, quem = `${c.nome} ${c.cidade || ""}`.trim(), site = enderecoDoSite(r.site), insta = arroba(r.instagram);
+  const g = r.auto?.google || {}, mapa = g.estado === "achou" && /^https:\/\//.test(g.mapa || "") ? g.mapa : "";
   const l = {
-    google: [["Procurar no Google Maps", `https://www.google.com/maps/search/?api=1&query=${q(quem)}`], ["Procurar no Google", `https://www.google.com/search?q=${q(quem)}`]],
+    google: [mapa ? ["Ver no mapa", mapa] : ["Procurar no Google Maps", `https://www.google.com/maps/search/?api=1&query=${q(quem)}`], ["Procurar no Google", `https://www.google.com/search?q=${q(quem)}`]],
     site: [site ? ["Abrir o site", site] : ["Procurar o site", `https://www.google.com/search?q=${q(quem + " site")}`]],
     redes: [insta ? ["Abrir o Instagram", `https://www.instagram.com/${insta}/`] : ["Procurar o Instagram", `https://www.google.com/search?q=${q(quem + " instagram")}`], ["Procurar no Facebook", `https://www.facebook.com/search/pages?q=${q(c.nome)}`]],
     atendimento: [],
     anuncios: [["Anúncios no Instagram", `https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=BR&q=${q(c.nome)}`], ["Anúncios no Google", "https://adstransparency.google.com/?region=BR"]],
   }[area];
-  return l.map(([n, u]) => `<a class="btn" target="_blank" rel="noopener noreferrer" href="${esc(u)}">${n}</a>`).join("");
+  return l.map(([n, u]) => `<a class="leve" target="_blank" rel="noopener noreferrer" href="${esc(u)}">${n}</a>`).join("");
+}
+function achadoRx(area, c, r) {
+  const g = r.auto?.google || {}, s = r.auto?.site || {}, insta = arroba(r.instagram);
+  const frase = {
+    google: g.estado === "achou" ? `<b>Conferido no Google Maps</b>${noGoogle(r) ? ": " + esc(noGoogle(r)) : ""}` : "",
+    site: { ok: "<b>Abri o site</b> e ele funciona.", nao_abriu: "<b>O site não abriu</b> para mim.", so_rede: "<b>Não tem site próprio</b>, só rede social." }[s.estado]
+      || (g.estado === "achou" && !r.site ? "<b>O perfil no Google não tem site.</b>" : ""),
+    redes: insta ? (r.auto?.instaDeBusca ? `<b>Achei @${esc(insta)} na busca.</b> Confira se é dessa empresa. <button class="leve" data-rx-recusar-insta>Não é esse</button>` : `<b>Instagram:</b> @${esc(insta)}`)
+      : r.auto ? "<b>Não achei o Instagram</b> sozinho." : "",
+    atendimento: "Isso só o cliente sabe: pergunte na conversa.",
+    anuncios: "Anúncio eu não vejo sozinho: confira nos atalhos.",
+  }[area];
+  return `${frase ? `<p>${frase}</p>` : ""}${linksRx(area, c, r)}`;
 }
 
 /* ---------------------------------------------------------------- o que o Prospect sabe */
@@ -161,6 +205,7 @@ async function buscarRaiox(id) {
   if (Object.keys(ficha).length) await salvar(id, ficha);
   const antes = r.auto || {};
   r.auto = { em: hoje(), google: data?.google || antes.google, site: data?.siteVisto || antes.site,
+    instaDeBusca: !!(data?.instaDeBusca && preencheu.includes("instagram")) || !!antes.instaDeBusca,
     veio: [...new Set([...(antes.veio || []), ...veio])], preencheu: [...new Set([...(antes.preencheu || []), ...preencheu])] };
   guardarRx(id); atualizarRaiox(id);
 }
@@ -180,7 +225,7 @@ function caixaBusca(c, r) {
   if (!c.cidade && !r.prospect) return `<div class="folha rx-busca"><p><b>Escreva a cidade</b> para eu procurar sozinho.</p></div>`;
   if (RX_BUSCA[c.id] === "falhou") return `<div class="folha rx-busca" role="status"><p><b>Não consegui procurar sozinho agora.</b> Marque abaixo ou tente de novo.</p>${de_novo("Tentar de novo")}</div>`;
   if (!r.auto) return `<div class="folha rx-busca">${de_novo("Procurar sozinho")}</div>`;
-  const g = r.auto.google || {}, s = r.auto.site || {};
+  const g = r.auto.google || {};
   const robo = r.prospect?.texto ? `<b>Achei no Nexo Prospect:</b><br><span class="peq">${esc(r.prospect.texto)}</span>`
     : r.pedido?.status === "na_fila" ? "<b>Pedi para o robô do Prospect pesquisar.</b> Ele responde na próxima rodada (manhã, tarde ou noite). Volte aqui depois que eu preencho."
     : r.pedido ? "<b>O robô do Prospect não achou mais nada</b> sobre essa empresa."
@@ -191,7 +236,7 @@ function caixaBusca(c, r) {
     sem_chave: "<b>A parte do Google é com você:</b> toque em Procurar no Google Maps e marque.",
     erro: "<b>O Google não respondeu.</b> Tente de novo daqui a pouco.",
     recusado: "<b>Tirei os dados daquela empresa.</b> Procure a certa abaixo e marque.",
-  }[g.estado], { ok: "<b>Site conferido.</b>", nao_abriu: "<b>O site não abriu</b> para mim. Confira abaixo.", so_rede: "<b>Não tem site próprio</b>, só rede social." }[s.estado]];
+  }[g.estado]];
   return `<div class="folha rx-busca" role="status">${linhas.filter(Boolean).map(l => `<p>${l}</p>`).join("")}<p class="peq">Confira antes de mandar. O que ficar sem marcar não aparece no raio-x.</p>${de_novo("Buscar de novo")}</div>`;
 }
 
@@ -207,9 +252,10 @@ function abaRaiox(c) {
       <div class="par">${entrada("Cidade", "cidade", 'type="text" maxlength="80"')}${entrada("Instagram", "instagram", 'type="text" maxlength="80" placeholder="@nomedaempresa"')}</div>
       ${entrada("Site", "site", 'type="text" maxlength="200" placeholder="www.empresa.com.br"')}${pedir}</div>
     <h2>2. Confira e complete</h2>
-    ${RX_AREAS.map(a => `<div class="folha rx-area"><h3>${a.nome}</h3><div class="fila" data-rx-links="${a.id}">${linksRx(a.id, c, r)}</div>
+    ${resumoRx(r).areas.map(a => `<div class="folha rx-area"><h3>${a.nome}</h3><div class="rx-lado"><div><div class="rx-achado" data-rx-links="${a.id}">${achadoRx(a.id, c, r)}</div>
       ${a.itens.map(([k, n]) => `<div class="rx-item"><span id="rx-${k}">${n}</span><span class="rx-marca" role="group" aria-labelledby="rx-${k}">${[["tem", "Tem"], ["falta", "Falta"]].map(([v, t]) => `<button type="button" data-rx-k="${k}" data-rx-v="${v}" aria-pressed="${r.marcas[k] === v}">${t}</button>`).join("")}</span></div>`).join("")}
-      ${a.id === "google" ? `<div class="par rx-numeros">${entrada("Nota no Google (opcional)", "nota", 'type="text" inputmode="decimal" maxlength="3" placeholder="4,7"')}${entrada("Quantas avaliações (opcional)", "avaliacoes", 'type="text" inputmode="numeric" maxlength="6" placeholder="12"')}</div>` : ""}</div>`).join("")}
+      ${a.id === "google" ? `<div class="par rx-numeros">${entrada("Nota no Google (opcional)", "nota", 'type="text" inputmode="decimal" maxlength="3" placeholder="4,7"')}${entrada("Quantas avaliações (opcional)", "avaliacoes", 'type="text" inputmode="numeric" maxlength="6" placeholder="12"')}</div>` : ""}</div>
+      <div class="rx-solucao" data-rx-solucao="${a.id}">${caixaSolucao(a, r)}</div></div></div>`).join("")}
     <div class="folha"><label>Seu recado no fim do raio-x (opcional)<textarea data-rx-campo="recado" maxlength="240" placeholder="Ex.: dá para resolver o Google já no primeiro mês.">${esc(r.recado)}</textarea></label></div>
   </div>
   <div class="rx-fim"><h2>3. Mande para o cliente</h2><p class="peq"><span data-rx-conta></span> <span data-rx-salvo role="status"></span></p>
@@ -236,12 +282,13 @@ function montarRaiox(id) {
   const pintar = () => {
     const c = achar(id), s = resumoRx(r);
     desenharRaiox(tela, c, r);
+    for (const a of s.areas) raiz.querySelector(`[data-rx-solucao="${a.id}"]`).innerHTML = caixaSolucao(a, r);
     raiz.querySelector("[data-rx-conta]").textContent = s.vistos ? `${s.vistos} de ${RX_TOTAL} itens marcados.` : "Marque os itens para liberar o envio.";
     raiz.querySelectorAll(".rx-fim button").forEach(b => { b.disabled = !s.vistos; });
     const zap = raiz.querySelector("[data-rx-zap]");
     if (zap) { if (s.vistos) { zap.href = zapDe(c, textoRaiox(c, r)); zap.removeAttribute("aria-disabled"); } else { zap.removeAttribute("href"); zap.setAttribute("aria-disabled", "true"); } }
   };
-  const religar = () => raiz.querySelectorAll("[data-rx-links]").forEach(x => { x.innerHTML = linksRx(x.dataset.rxLinks, achar(id), r); });
+  const religar = () => raiz.querySelectorAll("[data-rx-links]").forEach(x => { x.innerHTML = achadoRx(x.dataset.rxLinks, achar(id), r); });
   pintar();
   document.fonts?.load(letra(850, 60)).then(pintar, () => {});
   if (!RX_LOGO) { const i = new Image(); i.onload = () => { RX_LOGO = i; if (tela.isConnected) pintar(); }; i.src = "nexo-r.webp"; }
@@ -252,6 +299,7 @@ function montarRaiox(id) {
     let el;
     if (q("[data-rx-buscar]")) { buscarRaiox(id); }
     else if (q("[data-rx-recusar]")) { recusarGoogle(id); }
+    else if (q("[data-rx-recusar-insta]")) { r.instagram = ""; delete r.marcas.r_perfil; r.auto = { ...r.auto, instaDeBusca: false }; guardarRx(id); atualizarRaiox(id); }
     else if ((el = q("[data-rx-k]"))) {
       const k = el.dataset.rxK;
       if (r.marcas[k] === el.dataset.rxV) delete r.marcas[k]; else r.marcas[k] = el.dataset.rxV;   // tocar de novo desmarca
@@ -282,9 +330,10 @@ function montarRaiox(id) {
     if (await salvar(id, { cidade: ev.target.value }, "Cidade salva.")) { if (!r.auto && achar(id).cidade) return buscarRaiox(id); pintar(); religar(); }
   });
   if (navigator.canShare?.({ files: [new File([""], "a.png", { type: "image/png" })] })) raiz.querySelector("[data-rx-enviar]").hidden = false;
-  // raio-x novo já sai procurando; com pedido na fila, confere uma vez por visita se o robô respondeu
+  // raio-x novo já sai procurando. Uma vez por visita, tenta de novo o que ficou sem o Google ou esperando o robô.
   const novo = !r.auto && !Object.keys(r.marcas).length && (achar(id).cidade || r.prospect);
-  if (!RX_BUSCA[id] && (novo || (r.pedido?.status === "na_fila" && !RX_CONFERIDO.has(id)))) buscarRaiox(id);
+  const ficouFaltando = achar(id).cidade && (["sem_chave", "erro"].includes(r.auto?.google?.estado) || r.pedido?.status === "na_fila");
+  if (!RX_BUSCA[id] && (novo || (ficouFaltando && !RX_CONFERIDO.has(id)))) buscarRaiox(id);
 }
 
 /* ---------------------------------------------------------------- a página que vai para o cliente */
@@ -336,16 +385,27 @@ function pintarRaiox(x, c, r) {
     if (tipo === "certo") { x.strokeStyle = "#ffffff"; x.lineWidth = 5; x.lineCap = "round"; x.lineJoin = "round"; x.beginPath(); x.moveTo(M + 11, y + 21); x.lineTo(M + 18, y + 27); x.lineTo(M + 30, y + 14); x.stroke(); }
     else { x.textAlign = "center"; texto(n, M + 20, y + 7, 28, 850, "#ffffff"); x.textAlign = "left"; }
   };
-  const lista = (t, itens, cor, tipo) => {
-    if (!itens.length) return;
-    titulo(t);
-    for (const f of itens) { marcador(cor, tipo, "!"); y = paragrafo(f, M + 62, y + 1, L - 62, 32, 500, TINTA) + 16; }
-  };
-  lista("O que está faltando", s.faltam, "#C22B35", "falta");
-  lista("O que já está bom", s.bons, "#0A7A4B", "certo");
+  const pares = s.precisa.flatMap(a => solucoes(a, r));
+  if (pares.length) {
+    titulo("O que falta e como a gente resolve");
+    for (const p of pares) {
+      marcador("#C22B35", "falta", "!");
+      y = paragrafo(p.problema, M + 62, y + 1, L - 62, 32, 700, TINTA) + 2;
+      y = paragrafo(`→ ${p.solucao}`, M + 62, y, L - 62, 30, 500, AZUL) + 24;
+    }
+  }
+  if (s.bons.length) {
+    titulo("O que já está bom");
+    for (const f of s.bons) { marcador("#0A7A4B", "certo"); y = paragrafo(f, M + 62, y + 1, L - 62, 32, 500, TINTA) + 16; }
+  }
   if (s.precisa.length) {
-    titulo("Por onde começar");
-    s.precisa.slice(0, 3).forEach((a, i) => { marcador(AZUL, "numero", String(i + 1)); y = paragrafo(a.fazer, M + 62, y + 1, L - 62, 32, 600, TINTA) + 20; });
+    titulo("Quando começa");
+    for (const quando of ["No primeiro mês", "A partir do segundo mês"]) {
+      const areas = s.precisa.filter(a => a.quando === quando);
+      if (!areas.length) continue;
+      texto(quando, M, y, 32, 700, AZUL); y += 46;
+      y = paragrafo(areas.map(a => a.nome).join(", "), M, y, L, 32, 500, TINTA) + 22;
+    }
   }
   if (r.recado.trim()) {
     const l = linhas(r.recado.trim(), L - 64, 32, 600);
