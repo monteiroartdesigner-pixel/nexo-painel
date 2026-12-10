@@ -1,5 +1,5 @@
-/* Criador de arte da Central: monta a imagem do post do cliente no próprio navegador. Nada é enviado a servidor.
-   Usa D, achar, esc, TIPOS, avisar e opc de central.js. A cor, o estilo e o logo de cada cliente ficam guardados neste aparelho. */
+/* Criador de arte da Central: monta a imagem do post do cliente no próprio navegador. Só vai para o banco quando ele salva no post.
+   Usa funções de central.js. A cor, o estilo e o logo de cada cliente ficam guardados neste aparelho. */
 "use strict";
 const ESTILOS = { cor: "Cor da marca", foto: "Foto em tela cheia", claro: "Fundo claro" };
 const ARTE = {};   // o que está na tela, por post (dura enquanto a Central estiver aberta)
@@ -11,7 +11,7 @@ const nomeDeArquivo = t => String(t).normalize("NFD").replace(/[̀-ͯ]/g, "").to
 function estadoDaArte(p, c) {
   if (!ARTE[p.id]) {
     const m = marcaGuardada(c.id);
-    ARTE[p.id] = { titulo: p.titulo, texto: "", rodape: [c.nome, c.cidade].filter(Boolean).join(" · ").slice(0, 60), cor: m.cor || "#1d46c4", estilo: m.estilo || "cor", foto: null, logo: null, logoUrl: m.logo || null };
+    ARTE[p.id] = { titulo: p.titulo, texto: "", rodape: [c.nome, c.cidade].filter(Boolean).join(" · ").slice(0, 60), cor: corDe(c), estilo: m.estilo || "cor", foto: null, logo: null, logoUrl: m.logo || null };
   }
   return ARTE[p.id];
 }
@@ -21,7 +21,7 @@ function vArte(id) {
   if (!c) return `<h1>Post não encontrado</h1><p><a href="#/marketing">Voltar para Marketing</a></p>`;
   const a = estadoDaArte(p, c), alta = ["story", "reel"].includes(p.tipo);
   return `<a href="#/marketing">← Marketing</a><h1 style="margin-top:6px">Criar arte</h1><p class="sub">${esc(c.nome)} · ${TIPOS[p.tipo]}: ${esc(p.titulo)}</p>
-  <div class="arte"><form class="card" data-form="arte" data-id="${esc(p.id)}">
+  <div class="arte"><form class="folha" data-form="arte" data-id="${esc(p.id)}">
     <label>Frase principal<textarea name="titulo" maxlength="120">${esc(a.titulo)}</textarea></label>
     <label>Texto de apoio (opcional)<textarea name="texto" maxlength="200">${esc(a.texto)}</textarea></label>
     <label>Assinatura no rodapé<input type="text" name="rodape" maxlength="60" value="${esc(a.rodape)}"></label>
@@ -30,9 +30,21 @@ function vArte(id) {
     <label>Legenda do post<textarea name="legenda" maxlength="2200">${esc(p.legenda)}</textarea></label>
     <div class="fila"><button class="btn">Salvar legenda</button><button type="button" class="btn" data-copiar-legenda>Copiar legenda</button></div></form>
   <div class="previa"><canvas width="1080" height="${alta ? 1920 : 1350}" role="img" aria-label="Prévia da arte"></canvas>
-    <div class="fila"><button class="btn pri" data-baixar>Baixar imagem</button><button class="btn" data-enviar hidden>Enviar imagem</button></div>
-    <p class="peq">A imagem não fica salva na Central: baixe antes de sair.</p></div></div>`;
+    <div class="fila"><button class="btn pri" data-guardar>Salvar arte no post</button><button class="btn" data-baixar>Baixar imagem</button><button class="btn" data-enviar hidden>Enviar imagem</button></div>
+    <p class="peq">${p.miniatura ? "Este post já tem uma arte guardada. Salvar troca por esta." : "Salve para a arte aparecer na aprovação."}</p></div></div>`;
 }
+
+/* ---------------------------------------------------------------- imagem para guardar */
+function emJpg(fonte, largura, limite) {
+  const e = Math.min(1, largura / fonte.width, 1920 / fonte.height), m = document.createElement("canvas");
+  m.width = Math.max(1, Math.round(fonte.width * e)); m.height = Math.max(1, Math.round(fonte.height * e));
+  const x = m.getContext("2d"); x.fillStyle = "#ffffff"; x.fillRect(0, 0, m.width, m.height); x.drawImage(fonte, 0, 0, m.width, m.height);
+  let r;
+  for (let q = .9; q >= .3; q -= .12) { r = m.toDataURL("image/jpeg", q); if (r.length <= limite) break; }
+  return r;
+}
+// A arte em JPG e uma miniatura para as listas, nos tamanhos que o banco aceita.
+const imagensDaArte = fonte => ({ arte: emJpg(fonte, 1080, 1900000), miniatura: emJpg(fonte, 360, 140000) });
 
 /* ---------------------------------------------------------------- desenho */
 const tintaSobre = cor => { const [r, g, b] = [1, 3, 5].map(i => parseInt(cor.slice(i, i + 2), 16) / 255).map(v => v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b > .3 ? "#11141d" : "#ffffff"; };
@@ -128,6 +140,10 @@ function montarArte(id) {
     pintar();
   });
   const arquivo = () => new Promise(ok => tela.toBlob(b => ok(new File([b], `${nomeDeArquivo(c.nome)}-${p.data || nomeDeArquivo(p.titulo)}.png`, { type: "image/png" })), "image/png"));
+  document.querySelector("[data-guardar]").onclick = async ev => {
+    const salvo = await guardarArte(p.id, tela, ev.target);
+    if (salvo) irPara(rumoMkt(abaDe(salvo.status)));
+  };
   document.querySelector("[data-baixar]").onclick = async () => {
     const f = await arquivo(), l = document.createElement("a");
     l.href = URL.createObjectURL(f); l.download = f.name; document.body.append(l); l.click(); l.remove();
