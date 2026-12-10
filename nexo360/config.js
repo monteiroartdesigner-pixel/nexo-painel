@@ -13,6 +13,9 @@ window.SITE = {
     assunto: "Nexo 360: novo pedido de raio-x pelo site",
   },
 
+  // NEXO Prospect: o mesmo pedido entra no CRM marcado "Nexo 360" e o raio-x é montado lá.
+  prospect: "https://rtjcvvjmmljizkjnztlb.supabase.co/functions/v1/nexo-360-raiox",
+
   // NEXO MASTER: os pedidos do raio-x entram na aba Raio-X; o login fica no rodapé ("Acesso da equipe").
   master: {
     pedido: "https://powderblue-fish-614576.hostingersite.com/_api/raiox/submit",

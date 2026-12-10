@@ -236,6 +236,15 @@
         }).catch((e) => console.warn("O pedido não entrou no MASTER (seguiu pelo WhatsApp):", e));
       }
 
+      // E no CRM do NEXO Prospect, marcado "Nexo 360", onde o raio-x é montado.
+      if (S.prospect) {
+        fetch(S.prospect, {
+          method: "POST", keepalive: true,
+          headers: { "Content-Type": "text/plain;charset=UTF-8" },
+          body: JSON.stringify({ ...respostas, _honey: "", origem: { rotulo: String(origem.rotulo || "").slice(0, 120) } }),
+        }).catch((e) => console.warn("O pedido não entrou no Prospect (seguiu pelo WhatsApp):", e));
+      }
+
       // 3) Cópia por e-mail, com a nota e a origem no assunto. Se o serviço de e-mail falhar, o WhatsApp já garantiu o pedido.
       const dados = { potencial: `${pot.bola} ${pot.nome}`, nota: `${nota} · ${{ A: "dono, quer começar em até 3 meses", B: "dono sem prazo ou ajuda a decidir", C: "não decide" }[nota]}`,
         origem: origem.rotulo, ...respostas };

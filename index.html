@@ -714,7 +714,7 @@ function barras(itens) {
 /* ============================================================ CRM */
 function filtrados() {
   const f = S.crm, q = norm(f.q);
-  let l = S.empresas.filter(e => (!q || norm([e.nome, e.cidade, e.segmento, e.instagram, e.email].join(" ")).includes(q))
+  let l = S.empresas.filter(e => (!q || norm([e.nome, e.cidade, e.segmento, e.instagram, e.email, e.origem].join(" ")).includes(q))
     && (!f.camp || (e.campanhas || []).some(c => c.id === f.camp)) && (!f.prio || (e.campanhas || []).some(c => c.prioridade === f.prio))
     && (!f.pais || e.pais === f.pais) && (!f.contato || e.whatsapp || e.email || e.instagram) && (typeof rodPassa !== "function" || rodPassa(e)));
   const k = f.ordem;
@@ -752,6 +752,25 @@ function corpoCrm() {
   if (!l.length) { el.innerHTML = `<div class="card"><div class="empty"><h2>Nada com esses filtros</h2><button class="btn" id="limpar">Limpar filtros</button></div></div>`; $("#limpar").onclick = () => { Object.assign(S.crm, { q: "", camp: "", prio: "", pais: "", contato: false }); vCrm($("#main")); }; return; }
   S.crm.vista === "kanban" ? kanban(el, l) : tabela(el, l);
 }
+/* Quem pediu o raio-x pelo site Nexo 360 (mesmo nome que aparece no NEXO MASTER). */
+const ehNexo360 = e => (e.origem || e.dados?.origem) === "Nexo 360";
+const seloNexo360 = e => ehNexo360(e) ? `<span class="badge" style="background:#1D46C4;color:#fff" title="Pediu o raio-x pelo site Nexo 360">Nexo 360</span>` : "";
+function blocoRaioX(e) {
+  if (!ehNexo360(e)) return "";
+  const r = e.dados?.raio_x || {}, p = e.dados?.nexo360 || {};
+  const busca = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${e.nome} ${e.cidade || ""}`)}`;
+  const respostas = [["Contato", p.contato], ["Decide", p.decide], ["Aparece no Google", p.google], ["Caixa", p.caixa], ["Quando quer começar", p.quando], ["Origem", p.campanha || "Direto"]].filter(x => x[1]);
+  const zap = r.mensagem && e.whatsapp ? `<a class="btn sm pri" target="_blank" rel="noopener" href="https://wa.me/${esc(e.whatsapp)}?text=${encodeURIComponent(r.mensagem)}">${ic("wa")}Enviar raio-x</a>` : "";
+  return `<div class="card" style="display:grid;gap:8px;padding:14px">
+    <div class="row between"><b>Raio-X no Google</b>${seloNexo360(e)}</div>
+    <div class="peq t2">${respostas.map(([n, v]) => `<div><span class="muted">${n}:</span> ${esc(v)}</div>`).join("")}</div>
+    ${r.estado === "pronto" ? `${r.achou ? `<div class="peq"><b>${esc(r.nome)}</b> · ${esc(r.endereco)}</div>` : ""}
+      ${r.achou && !r.confere ? `<div class="alert warn">${ic("alert")}<div>O nome no Google é diferente. Confira se é a mesma empresa antes de enviar.</div></div>` : ""}
+      <div class="peq" style="white-space:pre-wrap;border-left:2px solid var(--primary);padding-left:10px">${esc(r.mensagem)}</div>`
+      : `<div class="peq muted">O raio-x automático ainda não foi montado${r.estado === "erro" ? " (o Google não respondeu)" : " (falta a chave do Google)"}. Veja o perfil da empresa e responda à mão.</div>`}
+    <div class="row">${zap}<a class="btn sm" target="_blank" rel="noopener" href="${hrefSeguro(r.mapa || busca)}">${ic("web")}Ver no Google</a></div>
+  </div>`;
+}
 function cardLead(e) {
   const t = tarefaDe(e), p = melhorPrio(e), rt = retornoDe(e), alerta = retornoVale(rt);
   return `<div class="kc${alerta ? " retorno " + tomRetorno(rt) : ""}${typeof cvDoLead === "function" && cvDoLead(e)?.nao_lida_humano ? " aguardando" : ""}" draggable="true" data-id="${e.id}" tabindex="0">
@@ -759,7 +778,7 @@ function cardLead(e) {
     ${rt && !alerta ? `<div class="meta"><span class="badge ret-tag" title="${esc(rt.titulo)}">${ic("cal")}${esc(rotRetorno(rt))}</span></div>` : ""}
     <div class="row between" style="flex-wrap:nowrap;align-items:flex-start"><span class="nm">${esc(e.nome)}</span><span class="row" style="gap:2px;flex-wrap:nowrap;align-items:center"><span class="score ${scoreCls(e.pontuacao)}">${e.pontuacao ?? "–"}</span>${xContato(e)}</span></div>
     <div class="meta">${esc([e.segmento, e.cidade].filter(Boolean).join(" · "))}</div>
-    <div class="meta">${typeof rodSelo === "function" ? rodSelo(e) : ""}${typeof cvBadge === "function" ? cvBadge(e) : ""}${p ? `<span class="badge ${PRIO[p][1]}">${PRIO[p][0]}</span>` : ""}${e.whatsapp ? ic("wa") : ""}${e.email ? ic("mail") : ""}${e.instagram ? ic("ig") : ""}${e._dup ? `<span class="badge warn" title="Parecida com: ${esc(e._dup.join(", "))}">possível duplicado</span>` : ""}${duvidaDe(e) ? `<span class="badge warn" title="${esc(duvidaDe(e).pergunta)}">dúvida para você</span>` : ""}</div>
+    <div class="meta">${seloNexo360(e)}${typeof rodSelo === "function" ? rodSelo(e) : ""}${typeof cvBadge === "function" ? cvBadge(e) : ""}${p ? `<span class="badge ${PRIO[p][1]}">${PRIO[p][0]}</span>` : ""}${e.whatsapp ? ic("wa") : ""}${e.email ? ic("mail") : ""}${e.instagram ? ic("ig") : ""}${e._dup ? `<span class="badge warn" title="Parecida com: ${esc(e._dup.join(", "))}">possível duplicado</span>` : ""}${duvidaDe(e) ? `<span class="badge warn" title="${esc(duvidaDe(e).pergunta)}">dúvida para você</span>` : ""}</div>
     ${t && t !== rt ? `<div class="meta"><span class="badge ${t.vence_em < hoje() ? "bad" : t.vence_em === hoje() ? "warn" : ""}">${ic("cal")}${dataBR(t.vence_em)}</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(t.titulo)}</span></div>` : ""}
     <div class="meta"><select class="select kc-st" data-st="${e.id}" draggable="false" ${["leitor"].includes(S.papel) ? "disabled" : ""} aria-label="Classificar ${esc(e.nome)}">${Object.entries(ST).map(([k, [n]]) => `<option value="${k}" ${e.status === k ? "selected" : ""}>${n}</option>`).join("")}</select></div>
   </div>`;
@@ -793,7 +812,7 @@ function tabela(el, l) {
   const f = S.crm, cab = (k, n) => `<th data-ord="${k}" aria-sort="${f.ordem === k ? (f.dir > 0 ? "ascending" : "descending") : "none"}">${n}${f.ordem === k ? (f.dir > 0 ? " ↑" : " ↓") : ""}</th>`;
   el.innerHTML = `<div class="table-wrap"><table><thead><tr>${cab("nome", "Empresa")}${cab("pontuacao", "Nota")}<th>Prioridade</th>${cab("status", "Status")}<th class="hide-m">Contato</th>${cab("cidade", "Local")}<th class="hide-m">Busca</th>${cab("proxima", "Próxima ação")}</tr></thead>
     <tbody>${l.map(e => { const t = tarefaDe(e), p = melhorPrio(e); return `<tr data-id="${e.id}">
-      <td><div style="font-weight:600">${esc(e.nome)} ${typeof rodSelo === "function" ? rodSelo(e) : ""}</div><div class="peq muted">${esc(e.segmento || "")}${e._dup ? ` · <span style="color:var(--warn)">possível duplicado</span>` : ""}</div></td>
+      <td><div style="font-weight:600">${esc(e.nome)} ${seloNexo360(e)} ${typeof rodSelo === "function" ? rodSelo(e) : ""}</div><div class="peq muted">${esc(e.segmento || "")}${e._dup ? ` · <span style="color:var(--warn)">possível duplicado</span>` : ""}</div></td>
       <td><span class="score ${scoreCls(e.pontuacao)}">${e.pontuacao ?? "–"}</span></td>
       <td>${p ? `<span class="badge ${PRIO[p][1]}">${PRIO[p][0]}</span>` : `<span class="muted">–</span>`}</td>
       <td><span class="badge ${ST[e.status]?.[1] || ""}">${ST[e.status]?.[0] || esc(e.status)}</span></td>
@@ -832,7 +851,7 @@ function pintarFicha(f) {
       <div class="grow"><h2 style="font-size:19px">${esc(e.nome)}</h2><div class="peq muted">${esc([e.segmento, e.cidade, e.estado, e.pais].filter(Boolean).join(" · "))}${e.pesquisado_em ? " · visto em " + dataBR(e.pesquisado_em) : ""}</div>
         <div class="row" style="margin-top:8px"><span class="score ${scoreCls(e.pontuacao)}" title="Nota do código">${e.pontuacao ?? "–"}</span>
           <select class="select" id="fSt" style="width:auto;height:30px;min-height:30px;padding:3px 8px" ${pode ? "" : "disabled"} aria-label="Status comercial">${Object.entries(ST).map(([k, [n]]) => `<option value="${k}" ${e.status === k ? "selected" : ""}>${n}</option>`).join("")}</select>
-          ${e._dup ? `<span class="badge warn" title="${esc(e._dup.join(", "))}">possível duplicado de ${esc(e._dup[0])}</span>` : ""}</div>
+          ${seloNexo360(e)}${e._dup ? `<span class="badge warn" title="${esc(e._dup.join(", "))}">possível duplicado de ${esc(e._dup[0])}</span>` : ""}</div>
         ${typeof rodFicha === "function" ? rodFicha(e) : ""}</div>
       <button class="btn icon ghost" data-x aria-label="Fechar">${ic("x")}</button></div>
     <div class="drawer-b">
@@ -848,6 +867,7 @@ function pintarFicha(f) {
           ${!e.whatsapp && !e.email && !e.instagram ? `<span class="peq muted">Sem contato comercial público.</span>` : ""}
           ${msgDe(camps) && !e.whatsapp && !e.email && !e.instagram ? `<button class="btn sm" data-msg-sem-contato>${ic("copy")}Copiar mensagem</button><span class="peq muted" style="flex-basis:100%">A mensagem já está pronta: guarde para quando achar o contato.</span>` : ""}
         </div></div>
+      ${blocoRaioX(e)}
       ${(() => { const dv = duvidaDe(e); if (!dv) return ""; return `<div class="alert warn" style="flex-direction:column;align-items:stretch">
         <div><b>${esc(dv.pergunta)}</b>${(dv.sinais || []).length ? `<div class="peq t2">O que a equipe viu: ${esc(dv.sinais.join(" · "))}</div>` : ""}
           <div class="peq t2">A mensagem só é escrita depois da sua resposta, na próxima rodada.</div></div>
