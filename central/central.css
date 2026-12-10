@@ -79,8 +79,11 @@ dialog::backdrop{background:rgb(0 0 0/.7)}
  .casca{grid-template-columns:minmax(0,1fr)}
  aside{position:fixed;top:auto;bottom:0;left:0;right:0;height:auto;flex-direction:row;border-right:0;border-top:1px solid var(--linha);padding:6px;z-index:10;overflow-x:auto}
  .marca{display:none}
- aside nav,.fim{flex-direction:row;margin:0}
- aside a,aside .sair{white-space:nowrap;font-size:13px}
+ aside nav,.fim{flex-direction:row;margin-top:0;margin-bottom:0}
+ aside a,aside .sair{white-space:nowrap;font-size:13px;padding:10px 8px;gap:5px}
+ .so-pc{display:none}
+ .fim{margin-left:auto}
+ .topo>.btn{margin-bottom:12px}
  .duas,.par,.fases{grid-template-columns:minmax(0,1fr)}
  .colunas{grid-auto-columns:82vw}
 }
