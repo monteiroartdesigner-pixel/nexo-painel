@@ -1,6 +1,8 @@
 /* Raio-x da Central: confere Google, site, redes, atendimento e anúncios de uma empresa e monta uma página (imagem) para mandar ao cliente.
    Os itens são os mesmos do Raio-X 360 do Prospect (painel/assets/raiox360.js). Fica guardado em cliente.entrada.raiox, que o banco já tem.
-   O Google e o site são conferidos sozinhos (função nexo360-raiox-auto); o resto ele marca. Nada é enviado sozinho. Usa funções de central.js e arte.js. */
+   Procura a empresa do mesmo jeito do Prospect: primeiro no que o Prospect já achou; se não estiver lá, pede para o robô dele pesquisar (a fila de links).
+   O site é conferido na hora (função nexo360-raiox-auto, que também olha o Google se houver chave); o resto ele marca. Nada é enviado ao cliente sozinho.
+   Usa funções de central.js e arte.js. */
 "use strict";
 // item: [chave, o que conferir, frase quando tem, frase quando falta]
 const RX_AREAS = [
@@ -27,12 +29,18 @@ const RX_AREAS = [
 const RX_TOTAL = RX_AREAS.reduce((n, a) => n + a.itens.length, 0);
 const RX = {};   // o que está na tela, por empresa
 const RX_BUSCA = {};   // busca automática por empresa: "indo" ou "falhou"
+const RX_CONFERIDO = new Set();   // empresas cuja resposta do robô já foi conferida nesta visita
+const AGENTE_PROSPECT = "00000000-0000-4000-a000-000000000201";
+const RX_NOTA = "Raio-x do Nexo 360: veio só o nome e a cidade. Pesquise a empresa, ache site, Instagram e WhatsApp e escreva em presenca_digital o que achou e o que não achou.";
+// o jeito que o robô escreve quando procurou e não achou site
+const RX_SEM_SITE = /sem site|site( próprio)? não (foi )?(encontrado|achado)|não (achei|encontrei|encontrou|trouxe) (um |o )?site/i;
+let RX_CONTATOS = null;
 let RX_FILA = Promise.resolve(), RX_LOGO = null;
 
 function estadoRx(c) {
   if (!RX[c.id]) {
     const g = c.entrada?.raiox || {};
-    RX[c.id] = { marcas: { ...g.marcas }, instagram: g.instagram || "", site: g.site || "", nota: g.nota || "", avaliacoes: g.avaliacoes || "", recado: g.recado || "", auto: g.auto || null };
+    RX[c.id] = { marcas: { ...g.marcas }, instagram: g.instagram || "", site: g.site || "", nota: g.nota || "", avaliacoes: g.avaliacoes || "", recado: g.recado || "", auto: g.auto || null, prospect: g.prospect || null, pedido: g.pedido || null };
   }
   return RX[c.id];
 }
@@ -75,23 +83,85 @@ function linksRx(area, c, r) {
   return l.map(([n, u]) => `<a class="btn" target="_blank" rel="noopener noreferrer" href="${esc(u)}">${n}</a>`).join("");
 }
 
+/* ---------------------------------------------------------------- o que o Prospect sabe */
+function contatosDoProspect(denovo) {
+  if (!RX_CONTATOS || denovo) RX_CONTATOS = rpc("nexo_prospect_empresas", { p_agente: AGENTE_PROSPECT }).then(l => l || [], e => { RX_CONTATOS = null; throw e; });
+  return RX_CONTATOS;
+}
+const rxSimples = t => String(t || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+const rxCidade = t => rxSimples(String(t || "").split(/[-/,(]/)[0]);
+// Só junta sozinho quando o nome é o mesmo e a cidade não desmente.
+function mesmoContato(c, lista) {
+  const nome = rxSimples(c.nome), cidade = rxCidade(c.cidade);
+  return lista.find(e => rxSimples(e.nome) === nome && (!cidade || !e.cidade || rxCidade(e.cidade) === cidade));
+}
+// Procura a empresa no Prospect. Se havia um pedido para o robô, vê antes se ele já respondeu.
+async function noProspect(c, r) {
+  if (r.pedido?.status === "na_fila") {
+    const p = (await rpc("nexo_links", { p_agente: AGENTE_PROSPECT }) || []).find(x => x.id === r.pedido.id);
+    if (p && p.status !== "na_fila") r.pedido = { id: p.id, status: p.status, resultado: p.resultado_id || null };
+  }
+  const lista = await contatosDoProspect(true), quem = [r.prospect?.id, r.pedido?.resultado, c.lead_id].filter(Boolean);
+  return lista.find(e => quem.includes(e.id)) || mesmoContato(c, lista) || null;
+}
+// Põe a empresa na fila do robô do Prospect, a mesma do "Mandar link ou contato".
+async function pedirAoRobo(c, r) {
+  const texto = `${c.nome} - ${c.cidade}`;
+  try {
+    const x = await rpc("nexo_mandar_link", { p_agente: AGENTE_PROSPECT, p_texto: texto, p_nota: RX_NOTA });
+    r.pedido = { id: x.id, status: "na_fila" };
+  } catch (e) {
+    if (!String(e?.message).includes("já está na fila")) return;
+    const p = (await rpc("nexo_links", { p_agente: AGENTE_PROSPECT }).catch(() => []) || []).find(x => x.status === "na_fila" && x.texto.toLowerCase() === texto.toLowerCase());
+    if (p) r.pedido = { id: p.id, status: "na_fila" };
+  }
+}
+
 /* ---------------------------------------------------------------- busca automática */
 // Preenche só o que está em branco: o que ele marcou à mão não muda.
 async function buscarRaiox(id) {
-  const c = achar(id);
+  let c = achar(id);
   if (!c || RX_BUSCA[id] === "indo") return;
   const r = estadoRx(c);
-  RX_BUSCA[id] = "indo"; atualizarRaiox(id);
-  const { data, error } = await sb.functions.invoke("nexo360-raiox-auto", { body: { nome: c.nome, cidade: c.cidade || "", site: r.site, instagram: r.instagram } })
-    .catch(e => ({ error: e }));
-  if (error || !data?.marcas) { RX_BUSCA[id] = "falhou"; return atualizarRaiox(id); }
+  RX_BUSCA[id] = "indo"; RX_CONFERIDO.add(id); atualizarRaiox(id);
+  const preencheu = [], veio = [];
+  const completar = (k, v) => { if (!r[k] && v) { r[k] = v; preencheu.push(k); } };
+  const marcar = (k, v) => { if (!r.marcas[k]) { r.marcas[k] = v; return true; } return false; };
+
+  const e = await noProspect(c, r).catch(() => null);
+  if (e) {
+    r.prospect = { id: e.id, texto: e.presenca_digital || "" };
+    completar("instagram", e.instagram && "@" + arroba(e.instagram));
+    completar("site", e.site);
+  }
+  let data = null;
+  if (c.cidade) {
+    const res = await sb.functions.invoke("nexo360-raiox-auto", { body: { nome: c.nome, cidade: c.cidade, site: r.site, instagram: r.instagram } })
+      .catch(erro => ({ error: erro }));
+    if (!res.error && res.data?.marcas) data = res.data;
+  }
+  if (!achar(id)) { delete RX_BUSCA[id]; return; }   // foi excluída enquanto procurava
+  if (data) {
+    for (const [k, v] of Object.entries(data.marcas)) if (marcar(k, v)) veio.push(k);
+    for (const k of ["nota", "avaliacoes", "site", "instagram"]) completar(k, data[k]);
+  }
+  if (e) {
+    if (e.instagram) marcar("r_perfil", "tem");
+    if (!r.site && RX_SEM_SITE.test(e.presenca_digital || "")) { marcar("s_tem", "falta"); marcar("s_whats", "falta"); }
+  }
+  // ainda não foi pesquisada: vai para o robô, uma vez só
+  if (!e?.presenca_digital && !r.pedido && c.cidade) await pedirAoRobo(c, r);
+  if (!data && !e && !r.pedido) { RX_BUSCA[id] = "falhou"; return atualizarRaiox(id); }
   delete RX_BUSCA[id];
-  if (!achar(id)) return;   // foi excluída enquanto procurava
-  const veio = [];
-  for (const [k, v] of Object.entries(data.marcas)) if (!r.marcas[k]) { r.marcas[k] = v; veio.push(k); }
-  const preencheu = ["nota", "avaliacoes", "site", "instagram"].filter(k => !r[k] && data[k]);
-  for (const k of preencheu) r[k] = data[k];
-  r.auto = { em: hoje(), google: data.google, site: data.siteVisto, veio, preencheu };
+  // o contato e o ramo que o Prospect achou completam a ficha
+  c = achar(id);
+  const ficha = {}, zap = String(e?.whatsapp || "").replace(/\D/g, "");
+  if (!c.whatsapp && zap.length >= 10 && zap.length <= 15) ficha.whatsapp = zap;
+  if (!c.ramo && e?.segmento) ficha.ramo = e.segmento;
+  if (Object.keys(ficha).length) await salvar(id, ficha);
+  const antes = r.auto || {};
+  r.auto = { em: hoje(), google: data?.google || antes.google, site: data?.siteVisto || antes.site,
+    veio: [...new Set([...(antes.veio || []), ...veio])], preencheu: [...new Set([...(antes.preencheu || []), ...preencheu])] };
   guardarRx(id); atualizarRaiox(id);
 }
 // O Google trouxe outra empresa: tira tudo o que veio do perfil dela.
@@ -105,16 +175,20 @@ function recusarGoogle(id) {
 function atualizarRaiox(id) { const t = rota(); if (t.t === "cliente" && t.id === id && ABA === "raiox") desenhar(); }
 
 function caixaBusca(c, r) {
-  if (RX_BUSCA[c.id] === "indo") return `<div class="folha rx-busca indo" role="status"><b>Procurando no Google e no site…</b><p class="peq">Leva alguns segundos.</p></div>`;
+  if (RX_BUSCA[c.id] === "indo") return `<div class="folha rx-busca indo" role="status"><b>Procurando a empresa…</b><p class="peq">Leva alguns segundos.</p></div>`;
   const de_novo = texto => `<button class="btn" data-rx-buscar>${texto}</button>`;
-  if (!c.cidade) return `<div class="folha rx-busca"><p><b>Escreva a cidade</b> para eu procurar sozinho.</p></div>`;
+  if (!c.cidade && !r.prospect) return `<div class="folha rx-busca"><p><b>Escreva a cidade</b> para eu procurar sozinho.</p></div>`;
   if (RX_BUSCA[c.id] === "falhou") return `<div class="folha rx-busca" role="status"><p><b>Não consegui procurar sozinho agora.</b> Marque abaixo ou tente de novo.</p>${de_novo("Tentar de novo")}</div>`;
   if (!r.auto) return `<div class="folha rx-busca">${de_novo("Procurar sozinho")}</div>`;
   const g = r.auto.google || {}, s = r.auto.site || {};
-  const linhas = [{
+  const robo = r.prospect?.texto ? `<b>Achei no Nexo Prospect:</b><br><span class="peq">${esc(r.prospect.texto)}</span>`
+    : r.pedido?.status === "na_fila" ? "<b>Pedi para o robô do Prospect pesquisar.</b> Ele responde na próxima rodada (manhã, tarde ou noite). Volte aqui depois que eu preencho."
+    : r.pedido ? "<b>O robô do Prospect não achou mais nada</b> sobre essa empresa."
+    : r.prospect ? "<b>Achei no Nexo Prospect.</b>" : "";
+  const linhas = [robo, {
     achou: `<b>Achei no Google:</b> ${esc(g.nome)}<br><span class="peq">${esc(g.endereco)}</span><br>${/^https:\/\//.test(g.mapa || "") ? `<a class="leve" href="${esc(g.mapa)}" target="_blank" rel="noopener noreferrer">Ver no mapa</a> ` : ""}<button class="leve" data-rx-recusar>Não é essa empresa</button>`,
     nao_achou: "<b>Não achei no Google</b> com esse nome nessa cidade. Procure abaixo e marque.",
-    sem_chave: "<b>A busca no Google ainda não está ligada.</b> Falta a chave do Google; por enquanto marque à mão.",
+    sem_chave: "<b>A parte do Google é com você:</b> toque em Procurar no Google Maps e marque.",
     erro: "<b>O Google não respondeu.</b> Tente de novo daqui a pouco.",
     recusado: "<b>Tirei os dados daquela empresa.</b> Procure a certa abaixo e marque.",
   }[g.estado], { ok: "<b>Site conferido.</b>", nao_abriu: "<b>O site não abriu</b> para mim. Confira abaixo.", so_rede: "<b>Não tem site próprio</b>, só rede social." }[s.estado]];
@@ -129,7 +203,7 @@ function abaRaiox(c) {
     : `<button class="leve" data-rx-pergunta="${esc(c.id)}">Copiar a pergunta para o cliente</button>`;
   return `<div class="rx"><div>
     ${caixaBusca(c, r)}
-    <div class="folha"><h2>1. Dados da empresa</h2><p class="peq">Com o nome e a cidade eu já procuro. Instagram e site ajudam a acertar.</p>
+    <div class="folha"><h2>1. Dados da empresa</h2><p class="peq">Com o nome e a cidade eu já procuro, igual ao Prospect. Instagram e site ajudam a acertar.</p>
       <div class="par">${entrada("Cidade", "cidade", 'type="text" maxlength="80"')}${entrada("Instagram", "instagram", 'type="text" maxlength="80" placeholder="@nomedaempresa"')}</div>
       ${entrada("Site", "site", 'type="text" maxlength="200" placeholder="www.empresa.com.br"')}${pedir}</div>
     <h2>2. Confira e complete</h2>
@@ -208,8 +282,9 @@ function montarRaiox(id) {
     if (await salvar(id, { cidade: ev.target.value }, "Cidade salva.")) { if (!r.auto && achar(id).cidade) return buscarRaiox(id); pintar(); religar(); }
   });
   if (navigator.canShare?.({ files: [new File([""], "a.png", { type: "image/png" })] })) raiz.querySelector("[data-rx-enviar]").hidden = false;
-  // raio-x novo: já sai procurando
-  if (!r.auto && !RX_BUSCA[id] && !Object.keys(r.marcas).length && achar(id).cidade) buscarRaiox(id);
+  // raio-x novo já sai procurando; com pedido na fila, confere uma vez por visita se o robô respondeu
+  const novo = !r.auto && !Object.keys(r.marcas).length && (achar(id).cidade || r.prospect);
+  if (!RX_BUSCA[id] && (novo || (r.pedido?.status === "na_fila" && !RX_CONFERIDO.has(id)))) buscarRaiox(id);
 }
 
 /* ---------------------------------------------------------------- a página que vai para o cliente */

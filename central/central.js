@@ -393,10 +393,31 @@ async function apagarDoProspect(lead) {
 }
 // Começar um raio-x do zero: o nome e a cidade bastam; a empresa entra no funil.
 function novoRaiox() {
-  janela(`<h2>Fazer um raio-x</h2><p class="peq">Escreva o nome e a cidade. Eu procuro no Google e no site sozinho.</p><form data-form="novo-raiox">${campo("Nome da empresa", "nome", "", 'type="text" required maxlength="120"')}
+  const j = janela(`<h2>Fazer um raio-x</h2><p class="peq">Escreva o nome. Se o Prospect já achou a empresa, toque nela. Se não, escreva a cidade que o robô pesquisa.</p><form data-form="novo-raiox">${campo("Nome da empresa", "nome", "", 'type="text" required maxlength="120" autocomplete="off"')}
+    <div class="sugestoes" data-sugestoes aria-live="polite"></div>
     ${campo("Cidade", "cidade", "", 'type="text" required maxlength="80"')}
     <div class="par">${campo("Pessoa de contato", "contato", "")}${campo("WhatsApp", "whatsapp", "", 'type="tel" inputmode="tel" placeholder="DDD e número"')}${campo("Instagram", "instagram", "", 'type="text" maxlength="80" placeholder="@nomedaempresa"')}${campo("Site", "site", "", 'type="text" maxlength="200"')}</div>
     <div class="fila"><button class="btn pri">Começar</button><button type="button" class="btn" data-fechar>Cancelar</button></div></form>`);
+  const nome = j.querySelector('[name="nome"]'), lista = j.querySelector("[data-sugestoes]");
+  contatosDoProspect(true).catch(() => {});   // já vai buscando enquanto ele digita
+  nome.addEventListener("input", async () => {
+    const q = rxSimples(nome.value);
+    const todos = q.length < 3 ? [] : await contatosDoProspect().catch(() => []);
+    if (rxSimples(nome.value) !== q) return;   // já digitou outra coisa
+    const achados = todos.filter(e => rxSimples(e.nome).includes(q)).slice(0, 5);
+    lista.innerHTML = achados.length ? `<p class="peq">Já está no Prospect. Toque para fazer o raio-x:</p>${achados.map(e => `<button type="button" class="sugestao" data-do-prospect="${esc(e.id)}"><b>${esc(e.nome)}</b><span>${esc([e.cidade, e.segmento].filter(Boolean).join(" · "))}</span></button>`).join("")}` : "";
+  });
+}
+// Raio-x de quem o Prospect já achou: leva os dados junto e não cadastra duas vezes.
+async function raioxDoProspect(id, botao) {
+  const tem = D.clientes.find(c => c.lead_id === id || c.entrada?.raiox?.prospect?.id === id);
+  let c = tem;
+  if (!c) {
+    const e = (await contatosDoProspect()).find(x => x.id === id), zap = String(e.whatsapp || "").replace(/\D/g, "");
+    c = await salvar(null, { nome: e.nome, cidade: e.cidade || "", ramo: e.segmento || "", whatsapp: zap.length >= 10 && zap.length <= 15 ? zap : "", situacao: "raiox",
+      entrada: { raiox: { marcas: {}, prospect: { id: e.id, texto: e.presenca_digital || "" } } } }, "Empresa no funil.", botao);
+  }
+  if (c) { $("#janela").close(); ABA = "raiox"; if (EMPRESA) escolherEmpresa(c.id); irPara("#/cliente/" + c.id); }
 }
 const paraCentavos = t => { const s = String(t).trim(); if (!s) return ""; const n = Number(s.replace(/\./g, "").replace(",", ".")); return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) : null; };
 const irPara = hash => { if (location.hash === hash) desenhar(); else location.hash = hash; };
@@ -451,6 +472,7 @@ document.addEventListener("click", async ev => {
   if (q("[data-recarregar]")) return carregar();
   if (q("[data-novo]")) return novoCliente();
   if (q("[data-novo-raiox]")) return novoRaiox();
+  if ((el = q("[data-do-prospect]"))) return raioxDoProspect(el.dataset.doProspect, el);
   if ((el = q("[data-abrir-raiox]"))) { ABA = "raiox"; return irPara("#/cliente/" + el.dataset.abrirRaiox); }
   if ((el = q("[data-rx-pergunta]"))) {
     try { await navigator.clipboard.writeText(textoPedirDados(achar(el.dataset.rxPergunta))); avisar("Pergunta copiada."); }
@@ -537,7 +559,7 @@ document.addEventListener("click", async ev => {
   }
   if ((el = q("[data-excluir]"))) {
     const c = achar(el.dataset.excluir);
-    janela(`<h2>Excluir ${esc(c.nome)}?</h2><p>Sai de todos os lugares: Hoje, Clientes, Marketing, os posts e o link de aprovação.${c.lead_id ? " O contato dela no Prospect também é apagado." : ""}</p><div class="fila"><button class="btn perigo" data-confirmar="${esc(c.id)}">Excluir</button><button class="btn" data-fechar>Cancelar</button></div>`);
+    janela(`<h2>Excluir ${esc(c.nome)}?</h2><p>Sai de todos os lugares: Hoje, Clientes, Marketing, os posts e o link de aprovação.${c.lead_id || estadoRx(c).prospect ? " O contato dela no Prospect também é apagado." : ""}</p><div class="fila"><button class="btn perigo" data-confirmar="${esc(c.id)}">Excluir</button><button class="btn" data-fechar>Cancelar</button></div>`);
     return;
   }
   if ((el = q("[data-descartar]"))) {
@@ -558,8 +580,10 @@ document.addEventListener("click", async ev => {
   if ((el = q("[data-confirmar]"))) {
     el.disabled = true;
     try {
-      const lead = achar(el.dataset.confirmar)?.lead_id;
+      const c = achar(el.dataset.confirmar), rx = c && estadoRx(c), lead = c?.lead_id || rx?.prospect?.id;
       await rpc("nexo360_excluir_cliente", { p_id: el.dataset.confirmar });
+      // o robô ainda não pesquisou: tira da fila, para ela não aparecer depois no Prospect
+      if (rx?.pedido?.status === "na_fila") await rpc("nexo_cancelar_link", { p_pedido: rx.pedido.id }).catch(() => {});
       const sobrou = lead ? await apagarDoProspect(lead).then(() => false, () => true) : false;
       D.clientes = D.clientes.filter(c => c.id !== el.dataset.confirmar);
       D.posts = D.posts.filter(p => p.cliente_id !== el.dataset.confirmar);
