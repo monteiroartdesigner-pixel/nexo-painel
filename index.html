@@ -716,9 +716,10 @@ function filtrados() {
   const f = S.crm, q = norm(f.q);
   let l = S.empresas.filter(e => (!q || norm([e.nome, e.cidade, e.segmento, e.instagram, e.email, e.origem].join(" ")).includes(q))
     && (!f.camp || (e.campanhas || []).some(c => c.id === f.camp)) && (!f.prio || (e.campanhas || []).some(c => c.prioridade === f.prio))
-    && (!f.pais || e.pais === f.pais) && (!f.contato || e.whatsapp || e.email || e.instagram) && (typeof rodPassa !== "function" || rodPassa(e)));
+    && (!f.pais || e.pais === f.pais) && (!f.contato || e.whatsapp || e.email || e.instagram) && (!f.n360 || ehNexo360(e)) && (typeof rodPassa !== "function" || rodPassa(e)));
   const k = f.ordem;
   l.sort((a, b) => { const va = k === "proxima" ? (tarefaDe(a)?.vence_em || "9999") : a[k] ?? "", vb = k === "proxima" ? (tarefaDe(b)?.vence_em || "9999") : b[k] ?? ""; return (va > vb ? 1 : va < vb ? -1 : 0) * f.dir; });
+  if (k === "pontuacao" && f.dir < 0) l.sort((a, b) => ehNexo360(b) - ehNexo360(a));
   return l;
 }
 function vCrm(el) {
@@ -732,6 +733,7 @@ function vCrm(el) {
       <select class="select" id="fp" aria-label="Prioridade"><option value="">Qualquer prioridade</option>${Object.entries(PRIO).map(([k, [n]]) => `<option value="${k}" ${f.prio === k ? "selected" : ""}>Prioridade ${n.toLowerCase()}</option>`).join("")}</select>
       <select class="select" id="fpa" aria-label="País"><option value="">BR e EUA</option><option value="BR" ${f.pais === "BR" ? "selected" : ""}>Brasil</option><option value="US" ${f.pais === "US" ? "selected" : ""}>Estados Unidos</option></select>
       <button class="chip" id="fct" aria-pressed="${f.contato}">${ic("wa")}Com contato</button>
+      <button class="chip" id="f360" aria-pressed="${!!f.n360}">Nexo 360</button>
       <span class="muted peq" id="fnum"></span>
     </div>
     ${typeof rodAbas === "function" ? rodAbas() : ""}
@@ -742,6 +744,7 @@ function vCrm(el) {
   $("#fc").onchange = e => { f.camp = e.target.value; corpoCrm(); };
   $("#fp").onchange = e => { f.prio = e.target.value; corpoCrm(); };
   $("#fpa").onchange = e => { f.pais = e.target.value; corpoCrm(); };
+  $("#f360").onclick = e => { f.n360 = !f.n360; e.currentTarget.setAttribute("aria-pressed", f.n360); corpoCrm(); };
   $("#fct").onclick = e => { f.contato = !f.contato; e.currentTarget.setAttribute("aria-pressed", f.contato); corpoCrm(); };
   corpoCrm();
 }
@@ -749,7 +752,7 @@ function corpoCrm() {
   const el = $("#crmCorpo"), l = filtrados();
   $("#fnum").textContent = `${l.length} de ${S.empresas.length}`;
   if (!S.empresas.length) { el.innerHTML = `<div class="card"><div class="empty">${ursa(64)}<h2>Nenhum cliente ainda</h2><p class="muted" style="margin:0;max-width:440px">As empresas entram aqui quando o robô pesquisa uma busca ativa. Ative uma busca e peça uma pesquisa.</p><a class="btn pri" href="#/campanhas">Ir para Buscas</a></div></div>`; return; }
-  if (!l.length) { el.innerHTML = `<div class="card"><div class="empty"><h2>Nada com esses filtros</h2><button class="btn" id="limpar">Limpar filtros</button></div></div>`; $("#limpar").onclick = () => { Object.assign(S.crm, { q: "", camp: "", prio: "", pais: "", contato: false }); vCrm($("#main")); }; return; }
+  if (!l.length) { el.innerHTML = `<div class="card"><div class="empty"><h2>Nada com esses filtros</h2><button class="btn" id="limpar">Limpar filtros</button></div></div>`; $("#limpar").onclick = () => { Object.assign(S.crm, { q: "", camp: "", prio: "", pais: "", contato: false, n360: false }); vCrm($("#main")); }; return; }
   S.crm.vista === "kanban" ? kanban(el, l) : tabela(el, l);
 }
 /* Quem pediu o raio-x pelo site Nexo 360 (mesmo nome que aparece no NEXO MASTER). */
@@ -786,7 +789,7 @@ function cardLead(e) {
 function kanban(el, l) {
   const cols = [...FUNIL, "perdido"];
   // Quem pediu retorno sobe para o topo da coluna (o mais urgente primeiro); o resto mantém a ordem.
-  const urg = e => { const r = retornoDe(e); return retornoVale(r) ? r.vence_em : "9999"; };   // só o retorno que já venceu sobe
+  const urg = e => { const r = retornoDe(e); return retornoVale(r) ? r.vence_em : ehNexo360(e) ? "9998" : "9999"; };   // só o retorno que já venceu sobe
   el.innerHTML = `<div class="kanban">${cols.map(s => { const itens = l.filter(e => s === "perdido" ? ["perdido", "nao_contatar"].includes(e.status) : e.status === s).map((e, i) => [e, i]).sort((a, b) => urg(a[0]) < urg(b[0]) ? -1 : urg(a[0]) > urg(b[0]) ? 1 : a[1] - b[1]).map(x => x[0]); return `
     <section class="col" data-col="${s}" aria-label="${ST[s][0]}"><div class="col-h"><span class="dot" style="color:${{ cliente: "var(--ok)", perdido: "var(--bad)", proposta: "var(--warn)", respondeu: "var(--warn)", quente: "var(--bad)" }[s] || "var(--primary)"}"></span>${ST[s][0]}<span class="n">${itens.length}</span></div>
       <div class="col-b">${itens.map(cardLead).join("") || `<div class="muted peq" style="text-align:center;padding:14px 6px">Arraste um lead para cá</div>`}</div></section>`; }).join("")}</div>`;
