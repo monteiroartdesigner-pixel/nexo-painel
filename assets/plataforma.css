@@ -1,7 +1,7 @@
 /* Plataforma NEXO: peças comuns ao NEXO System e ao NEXO Prospect (marca, troca de área e tipografia).
    Cada área mantém a sua cor de destaque em --destaque. */
-:root{ --plat-f:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif; --plat-ft:"Syne","Inter",sans-serif;
-  --plat-prata:#C9CFD8; --plat-borda:rgba(201,207,216,.14); --plat-fundo:#0A0D14; }
+:root{ --plat-f:"Archivo","Inter",system-ui,-apple-system,"Segoe UI",sans-serif; --plat-ft:"Archivo","Syne","Inter",sans-serif;
+  --plat-prata:#C9CFD8; --plat-borda:rgba(201,207,216,.14); --plat-fundo:#070A12; }
 
 .plat-marca{display:flex;align-items:center;gap:10px;min-width:0;text-decoration:none;color:inherit}
 .plat-marca img{width:40px;height:40px;border-radius:50%;object-fit:cover;flex:0 0 auto;

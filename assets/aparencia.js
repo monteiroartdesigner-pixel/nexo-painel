@@ -17,7 +17,8 @@ const apCtx = () => window.AP_CTX || {
   guardarLogo: v => { if (typeof st !== "undefined" && st.resumo) st.resumo.identidade = { ...(st.resumo.identidade || {}), logo_painel: v }; },
   aviso: m => aviso(m),
 };
-const AP_CORES = [["Ouro", "#f2b632"], ["Laranja", "#F2A623"], ["Coral", "#ff7a59"], ["Rosa", "#EC4899"], ["Roxo", "#8b5cf6"], ["Azul", "#2B8CEB"], ["Turquesa", "#14B8A6"], ["Verde", "#22a06b"]];
+const AP_COR_PADRAO = "#4D78F2";   // azul do Padrão NEXO
+const AP_CORES = [["Azul NEXO", AP_COR_PADRAO], ["Ouro", "#f2b632"], ["Laranja", "#F2A623"], ["Coral", "#ff7a59"], ["Rosa", "#EC4899"], ["Roxo", "#8b5cf6"], ["Azul", "#2B8CEB"], ["Turquesa", "#14B8A6"], ["Verde", "#22a06b"]];
 const AP_LOGOS = [["NEXO", AP_BASE + "nexo-marca.webp"], ["NEXO Marketing", AP_BASE + "nexo-marketing-rosto.webp"]];
 const apLer = k => { try { return localStorage.getItem(k); } catch { return null; } };
 const apGravar = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} };
@@ -28,13 +29,13 @@ function apTextoSobre(hex) {
   const n = parseInt(m[1], 16), c = [n >> 16, (n >> 8) & 255, n & 255].map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; });
   return (.2126 * c[0] + .7152 * c[1] + .0722 * c[2]) > .3 ? "#1a1200" : "#ffffff";
 }
-const AP_FUNDO = { escuro: "#0A0B0E", claro: "#F3F4F7", cafe: "#F6EFE2" };
+const AP_FUNDO = { escuro: "#05060B", claro: "#F3F4F7", cafe: "#F6EFE2" };
 function aplicarTema() {
   const tema = AP_FUNDO[apLer("nexo.tema")] ? apLer("nexo.tema") : "escuro", cor = apLer("nexo.cor");
   const r = document.documentElement;
   r.dataset.tema = tema;
   if (cor) r.style.setProperty("--onca", cor); else r.style.removeProperty("--onca");
-  r.style.setProperty("--onca-txt", apTextoSobre(cor || "#f2b632"));
+  r.style.setProperty("--onca-txt", apTextoSobre(cor || AP_COR_PADRAO));
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", AP_FUNDO[tema]);
 }
 aplicarTema();   // antes de desenhar, para não piscar
@@ -82,14 +83,14 @@ async function apSalvarLogo(dataUrl) {
 
 function abrirAparencia() {
   document.querySelector(".ap-fundo")?.remove();
-  const temaAtual = apLer("nexo.tema") || "escuro", corAtual = apLer("nexo.cor") || "#f2b632";
+  const temaAtual = apLer("nexo.tema") || "escuro", corAtual = apLer("nexo.cor") || AP_COR_PADRAO;
   let escolha = null;   // nova logo (data URL) ainda não salva
   const fundo = document.createElement("div"); fundo.className = "ap-fundo";
   fundo.innerHTML = `<div class="ap" role="dialog" aria-modal="true" aria-label="Cores e logo">
     <div class="linha entre"><h2 style="margin:0">Cores e logo</h2><button class="btn" data-fechar aria-label="Fechar">✕</button></div>
     <section><h3>Modo de cor</h3>
       <div class="ap-modos">
-        <button type="button" class="ap-modo" data-tema="escuro" aria-pressed="${temaAtual === "escuro"}"><span class="amostra" style="background:#0A0B0E"><i style="background:#13151B"></i><i style="background:#1A1D25"></i><i style="background:${corAtual}"></i></span>Escuro</button>
+        <button type="button" class="ap-modo" data-tema="escuro" aria-pressed="${temaAtual === "escuro"}"><span class="amostra" style="background:#05060B"><i style="background:#0C101D"></i><i style="background:#10162A"></i><i style="background:${corAtual}"></i></span>Escuro</button>
         <button type="button" class="ap-modo" data-tema="claro" aria-pressed="${temaAtual === "claro"}"><span class="amostra" style="background:#F3F4F7;box-shadow:inset 0 0 0 1px rgba(15,23,42,.12)"><i style="background:#fff;box-shadow:inset 0 0 0 1px rgba(15,23,42,.12)"></i><i style="background:#E5E7EB"></i><i style="background:${corAtual}"></i></span>Claro</button>
         <button type="button" class="ap-modo" data-tema="cafe" aria-pressed="${temaAtual === "cafe"}"><span class="amostra" style="background:#F6EFE2;box-shadow:inset 0 0 0 2px #16224D"><i style="background:#fff;box-shadow:inset 0 0 0 2px #16224D"></i><i style="background:#16224D"></i><i style="background:${corAtual}"></i></span>Claro · Café</button>
       </div></section>

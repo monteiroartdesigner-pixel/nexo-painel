@@ -20,16 +20,16 @@
 .sp-msg.eu{align-self:flex-end;background:color-mix(in srgb,var(--sp-ouro) 22%,transparent);border-top-right-radius:4px}
 .sp-acoes{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}
 .sp-ainda{font-size:12px;opacity:.7}
-.sp-ir{padding:5px 10px;border-radius:8px;border:1px solid var(--sp-borda);background:transparent;color:inherit;font:600 12.5px Inter,sans-serif;cursor:pointer}
-.sp-zap{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:var(--sp-zap);color:#062b14;font:700 12.5px Inter,sans-serif;text-decoration:none}
+.sp-ir{padding:5px 10px;border-radius:8px;border:1px solid var(--sp-borda);background:transparent;color:inherit;font:600 12.5px Archivo,Inter,sans-serif;cursor:pointer}
+.sp-zap{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:var(--sp-zap);color:#062b14;font:700 12.5px Archivo,Inter,sans-serif;text-decoration:none}
 .sp-zap:hover{filter:brightness(1.08)}
 .sp-sem{font-size:12px;opacity:.7}
 .sp-sug{display:flex;gap:6px;overflow-x:auto;padding:0 14px 10px;scrollbar-width:none}
-.sp-sug button{flex:none;padding:6px 10px;border-radius:999px;border:1px solid var(--sp-borda);background:transparent;color:inherit;font:500 12.5px Inter,sans-serif;cursor:pointer;white-space:nowrap}
+.sp-sug button{flex:none;padding:6px 10px;border-radius:999px;border:1px solid var(--sp-borda);background:transparent;color:inherit;font:500 12.5px Archivo,Inter,sans-serif;cursor:pointer;white-space:nowrap}
 .sp-sug button:hover{border-color:var(--sp-ouro)}
 .sp-form{display:flex;gap:8px;padding:10px 14px;border-top:1px solid var(--sp-borda)}
-.sp-form input{flex:1;min-width:0;padding:9px 12px;border-radius:10px;border:1px solid var(--sp-borda);background:rgba(0,0,0,.2);color:inherit;font:500 16px Inter,sans-serif}
-.sp-enviar{padding:9px 14px;border-radius:10px;border:0;background:var(--sp-ouro);color:#1a1200;font:700 13px Inter,sans-serif;cursor:pointer}
+.sp-form input{flex:1;min-width:0;padding:9px 12px;border-radius:10px;border:1px solid var(--sp-borda);background:rgba(0,0,0,.2);color:inherit;font:500 16px Archivo,Inter,sans-serif}
+.sp-enviar{padding:9px 14px;border-radius:10px;border:0;background:var(--sp-ouro);color:#1a1200;font:700 13px Archivo,Inter,sans-serif;cursor:pointer}
 .sp-rodape{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:0 14px 12px;font-size:12px;opacity:.9}
 .sp-rodape:empty{display:none}
 @media (max-width:760px){#suporte{right:12px;bottom:calc(76px + env(safe-area-inset-bottom))}.sp-abrir span{display:none}.sp-abrir{padding:5px}}

@@ -6,24 +6,24 @@
 <meta name="robots" content="noindex,nofollow">
 <!-- Política de conteúdo: scripts só daqui e da versão fixa do supabase-js; dados só do Supabase do NEXO. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; connect-src 'self' https://rtjcvvjmmljizkjnztlb.supabase.co wss://rtjcvvjmmljizkjnztlb.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:">
-<meta name="theme-color" content="#050B15">
+<meta name="theme-color" content="#05060B">
 <title>NEXO Marketing</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Syne:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="assets/plataforma.css?v=20261119r">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..900&display=swap">
+<link rel="stylesheet" href="assets/plataforma.css?v=20261211a">
 <link rel="stylesheet" href="assets/equipe.css?v=20261117c">
 <link rel="stylesheet" href="assets/temas.css?v=20261117c">
 <link rel="stylesheet" href="assets/ideias.css?v=20261117c">
-<link rel="stylesheet" href="assets/explicador.css?v=20261128a">
-<script src="assets/aparencia.js?v=20261119w"></script>
+<link rel="stylesheet" href="assets/explicador.css?v=20261211a">
+<script src="assets/aparencia.js?v=20261211a"></script>
 <link rel="icon" href="assets/nexo-marca.webp">
 <style>
 :root{
   --bg:#050B15; --panel:#0c1a33; --card:#112447; --line:#2B8CEB; --cyan:#3CC4E6;
   --fg:#eaf1fa; --muted:#9db1cf; --dark:#0a1630;
-  --ok:#4cc27a; --warn:#f2c94c; --bad:#ff5a4e; --onca:#f2b632; --onca-out:#13234d; --cream:#fff4dc; --gorro:#2a56d6;
-  --f:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif; --ft:"Syne","Inter",sans-serif; --mono:ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+  --ok:#4cc27a; --warn:#f2c94c; --bad:#ff5a4e; --onca:#4D78F2; --onca-out:#13234d; --cream:#fff4dc; --gorro:#2a56d6;
+  --f:"Archivo",system-ui,-apple-system,"Segoe UI",sans-serif; --ft:"Archivo",system-ui,sans-serif; --mono:ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
   --borda:color-mix(in srgb,var(--line) 40%,transparent); --fina:color-mix(in srgb,var(--line) 18%,transparent);
   color-scheme:dark;
 }
@@ -174,16 +174,16 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,.btn:focus-visib
 .vazio{padding:24px;text-align:center;color:var(--muted);border:1px dashed var(--fina);border-radius:14px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
-<link rel="stylesheet" href="assets/visual.css?v=20261127b">
+<link rel="stylesheet" href="assets/visual.css?v=20261211a">
 <link rel="stylesheet" href="assets/master.css?v=20261119q">
-<link rel="stylesheet" href="assets/suporte.css?v=20261119a">
+<link rel="stylesheet" href="assets/suporte.css?v=20261211a">
 </head>
 <body>
 
 <template id="mascote">
 <svg viewBox="104 130 112 120" aria-hidden="true">
-  <circle cx="122" cy="170" r="14" fill="var(--onca)" stroke="var(--onca-out)" stroke-width="4"/><circle cx="198" cy="170" r="14" fill="var(--onca)" stroke="var(--onca-out)" stroke-width="4"/>
-  <ellipse cx="160" cy="204" rx="48" ry="42" fill="var(--onca)" stroke="var(--onca-out)" stroke-width="4"/>
+  <circle cx="122" cy="170" r="14" fill="var(--pelo,#f2b632)" stroke="var(--onca-out)" stroke-width="4"/><circle cx="198" cy="170" r="14" fill="var(--pelo,#f2b632)" stroke="var(--onca-out)" stroke-width="4"/>
+  <ellipse cx="160" cy="204" rx="48" ry="42" fill="var(--pelo,#f2b632)" stroke="var(--onca-out)" stroke-width="4"/>
   <ellipse cx="160" cy="226" rx="26" ry="18" fill="var(--cream)" stroke="var(--onca-out)" stroke-width="3.5"/>
   <path d="M151 214 h18 l-9 9z" fill="var(--onca-out)"/><path d="M148 229 q12 10 24 0" fill="none" stroke="var(--onca-out)" stroke-width="3" stroke-linecap="round"/>
   <rect x="124" y="188" width="33" height="21" rx="8" fill="var(--onca-out)"/><rect x="163" y="188" width="33" height="21" rx="8" fill="var(--onca-out)"/>

@@ -55,12 +55,18 @@ async function rpc(nome, args) { const { data, error } = await sb.rpc(nome, args
 function escolherEmpresa(id) { EMPRESA = id; try { localStorage.setItem("c360.empresa", id); } catch { /* segue só nesta tela */ } }
 
 /* ---------------------------------------------------------------- entrada */
+// A hélice azul do site Nexo 360 atrás da entrada. O helice.js procura [data-helice] quando carrega, então entra depois da tela.
+function ligarHelice() {
+  if (!$(".entrada[data-helice]")) return;
+  const s = document.createElement("script"); s.src = "helice.js?v=20261211e"; s.onload = () => s.remove(); document.body.append(s);
+}
 const logoGrande = `<div class="logo-entrada"><img src="nexo-r.webp" alt="NEXO" width="112" height="86"><span>Nexo 360</span></div>`;
 function telaLogin() {
   fecharQuadros();
-  $("#app").innerHTML = `<div class="entrada">${logoGrande}<div class="folha"><h1>Entrar na Central</h1><p class="peq">Use o mesmo e-mail e senha do Prospect.</p>
+  $("#app").innerHTML = `<div class="entrada" data-helice=".foco-helice" data-escala="0.3"><i class="foco-helice" aria-hidden="true"></i>${logoGrande}<div class="folha"><h1>Entrar na Central</h1><p class="peq">Use o mesmo e-mail e senha do Prospect.</p>
     <form id="fLogin"><label>E-mail<input type="email" name="email" autocomplete="username" required></label><label>Senha<input type="password" name="senha" autocomplete="current-password" required></label>
     <button class="btn pri largo">Entrar</button><p class="erro" role="alert"></p></form></div></div>`;
+  ligarHelice();
 }
 function telaRecado(titulo, texto) {
   fecharQuadros();

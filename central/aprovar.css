@@ -1,16 +1,19 @@
-/* Aprovação do cliente: mesmas cores da Central. Pensada para o celular, aberta pelo WhatsApp. */
+/* Aprovação do cliente: o mesmo Padrão NEXO da Central (preto, azul royal, branco e aço). Pensada para o celular, aberta pelo WhatsApp. */
 :root{
- --fundo:#E9EFFA;--folha:#fff;--folha2:#F4F7FD;--texto:#0E1A3C;--suave:#46527A;--royal:#1D46C4;--royal-forte:#15349A;
- --marinho:#0B1537;--linha:#CBD6EE;--ok:#0A6640;--ok-f:#D9F2E5;--bad:#A8141E;--bad-f:#FDE0E0;--r:12px
+ --fundo:#05060B;--folha:#0C101D;--folha2:#10162A;--texto:#F5F7FB;--suave:#BCC4D6;--royal:#1D46C4;--royal-forte:#3A66EE;--azul:#93ADFF;
+ --marinho:#070A12;--linha:#1F2638;--borda:#2C3654;--aco:rgb(170 180 199/.3);
+ --luz:radial-gradient(900px 480px at 84% -10%,rgb(29 70 196/.38),transparent 64%),radial-gradient(700px 420px at -10% 110%,rgb(77 120 242/.16),transparent 62%);
+ --botao:linear-gradient(135deg,#3A66EE,#1D46C4 55%,#14309A);
+ --ok:#6FD6A6;--ok-f:#0C2B1F;--bad:#FF8A93;--bad-f:#3A1216;--r:12px
 }
 *{box-sizing:border-box}
-html{color-scheme:light;background:var(--fundo)}
-body{margin:0;font-family:Archivo,system-ui,sans-serif;font-size:16px;line-height:1.5;color:var(--texto);accent-color:var(--royal);font-variant-numeric:tabular-nums}
+html{color-scheme:dark;background:var(--fundo)}
+body{margin:0;font-family:Archivo,system-ui,sans-serif;font-size:16px;line-height:1.5;color:var(--texto);min-height:100vh;background:var(--luz),var(--fundo);background-attachment:fixed;accent-color:var(--royal-forte);font-variant-numeric:tabular-nums}
 button,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
-:focus-visible{outline:2px solid var(--royal);outline-offset:2px}
-a{color:var(--royal);text-underline-offset:3px}
-header{display:flex;align-items:center;justify-content:center;gap:9px;background:var(--marinho);color:#fff;padding:12px;font-weight:850;font-stretch:122%;font-size:19px;letter-spacing:-.01em}
+:focus-visible{outline:2px solid var(--azul);outline-offset:2px}
+a{color:var(--azul);text-underline-offset:3px}
+header{display:flex;align-items:center;justify-content:center;gap:9px;background:var(--marinho);box-shadow:inset 0 -1px 0 var(--aco);color:#fff;padding:12px;font-weight:850;font-stretch:122%;font-size:19px;letter-spacing:-.01em}
 header img{filter:brightness(1.35)}
 main{max-width:520px;margin:0 auto;padding:22px 14px 90px}
 h1{font-stretch:122%;font-weight:850;font-size:26px;line-height:1.15;margin:0 0 4px;letter-spacing:-.02em;overflow-wrap:anywhere;text-wrap:balance}
@@ -24,13 +27,13 @@ p{margin:0}
 .meta{font-size:13px;color:var(--suave);font-weight:650}
 .legenda{white-space:pre-line;overflow-wrap:anywhere}
 .botoes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:5px}
-.btn{background:var(--folha);border:1px solid #AFBEE3;border-radius:10px;padding:12px 14px;min-height:48px;font-weight:750;color:var(--royal-forte);transition:background .15s,border-color .15s}
-.btn:hover{border-color:var(--royal);background:var(--folha2)}
-.btn.pri{background:var(--royal);border-color:var(--royal);color:#fff}
-.btn.pri:hover{background:var(--royal-forte)}
+.btn{background:rgb(255 255 255/.04);border:1px solid var(--borda);border-radius:10px;padding:12px 14px;min-height:48px;font-weight:750;color:var(--texto);transition:background .15s,border-color .15s}
+.btn:hover{border-color:var(--azul);background:rgb(255 255 255/.08)}
+.btn.pri{background:var(--royal) var(--botao);border-color:var(--royal-forte);color:#fff;box-shadow:inset 0 1px 0 rgb(255 255 255/.26),0 10px 24px -12px rgb(52 96 232/.75)}
+.btn.pri:hover{filter:brightness(1.1)}
 .btn:disabled{opacity:.55;cursor:wait}
 label{display:block;font-size:14px;color:var(--suave);font-weight:650}
-textarea{display:block;width:100%;min-height:96px;margin:5px 0 8px;border:1px solid #AFBEE3;border-radius:10px;padding:10px 12px;resize:vertical;background:var(--folha);color:var(--texto);font-weight:500}
+textarea{display:block;width:100%;min-height:96px;margin:5px 0 8px;border:1px solid var(--borda);border-radius:10px;padding:10px 12px;resize:vertical;background:rgb(255 255 255/.04);color:var(--texto);font-weight:500}
 .resposta{border-radius:8px;padding:10px 12px;overflow-wrap:anywhere}
 .resposta.ok{background:var(--ok-f);color:var(--ok)}
 .resposta.ajuste{background:var(--bad-f);color:var(--bad)}
@@ -44,6 +47,6 @@ section{margin-top:30px}
 .aviso-tela{background:var(--folha);border:1px solid var(--linha);border-radius:var(--r);padding:26px 20px;text-align:center}
 .aviso-tela p{margin:8px 0 16px;color:var(--suave)}
 #avisos{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:20;display:flex;flex-direction:column;gap:6px;width:max-content;max-width:92vw}
-.toast{background:var(--marinho);color:#fff;border-radius:8px;padding:10px 16px;font-weight:650;box-shadow:0 10px 28px rgb(11 21 55/.3)}
-.toast.ruim{background:var(--bad)}
+.toast{background:var(--folha2);color:#fff;border:1px solid var(--borda);border-radius:8px;padding:10px 16px;font-weight:650;box-shadow:0 10px 28px rgb(0 0 0/.5)}
+.toast.ruim{background:var(--bad-f);border-color:var(--bad)}
 @media (prefers-reduced-motion:reduce){*{transition:none !important}}
