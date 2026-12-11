@@ -44,6 +44,57 @@ const RX_SOLUCAO = {
   t_meta: "Anúncio no Instagram e Facebook, depois que o Google e as redes estiverem em ordem",
   t_google: "Anúncio no Google, depois que o perfil e as avaliações estiverem em ordem",
 };
+// Por que cada ponto que falta pesa, dito do lado do cliente da empresa. Nenhum número inventado.
+const RX_DOR = {
+  g_aparece: "Quem procura o seu serviço no Google não encontra você e acaba chamando o concorrente.",
+  g_dados: "O cliente que acha a empresa pode ir ao lugar errado ou ligar e não ser atendido.",
+  g_fotos: "Sem fotos, o cliente não vê o seu trabalho e fica na dúvida se pode confiar.",
+  g_avaliacoes: "Poucas avaliações passam insegurança, e o cliente escolhe quem tem mais.",
+  s_tem: "Sem site, a empresa não tem endereço próprio na internet e perde quem quer conhecer antes de chamar.",
+  s_whats: "O cliente tenta pelo celular, não consegue chamar rápido e desiste.",
+  r_perfil: "Sem Instagram, a empresa fica invisível para quem quer ver o trabalho antes de comprar.",
+  r_posta: "Perfil parado parece empresa abandonada, e o cliente desconfia.",
+  r_bio: "Quem chega ao perfil não sabe o que a empresa faz nem como chamar, e vai embora.",
+  a_whats: "O WhatsApp pessoal mistura cliente com vida pessoal: mensagem se perde e a empresa passa pouca confiança.",
+  a_controle: "Orçamento sem retorno é venda perdida: o cliente esfria e fecha com outro.",
+  a_prospec: "Esperar só por indicação deixa o faturamento na mão de quem lembra de você.",
+  t_meta: "Sem anúncio, a empresa só é vista por quem já a conhece.",
+  t_google: "Sem anúncio no Google, quem procura o serviço vê o concorrente primeiro.",
+};
+// O que a NEXO faz para melhorar o que já está bom. Só o que está no pacote do Nexo 360.
+const RX_MELHORA = {
+  g_aparece: "Manter o perfil verificado e atualizado, para aparecer na frente de quem procura",
+  g_dados: "Revisar endereço, horário e telefone sempre que mudarem",
+  g_fotos: "Renovar as fotos com o trabalho mais recente",
+  g_avaliacoes: "Programa de avaliações, para passar de 20 e manter a nota alta",
+  s_tem: "Deixar o site de uma página direto ao ponto, para virar conversa no WhatsApp",
+  s_whats: "Botão de WhatsApp bem à vista, para o cliente chamar sem esforço",
+  r_perfil: "Cuidar do visual do perfil, para a empresa ser reconhecida",
+  r_posta: "Três posts por semana e stories, com plano e legenda feitos pela NEXO",
+  r_bio: "Afinar a bio para levar mais gente ao WhatsApp",
+  a_whats: "Ligar o WhatsApp Business ao funil do NEXO Prospect",
+  a_controle: "NEXO Prospect: lembrete de retorno, para nenhum orçamento ser esquecido",
+  a_prospec: "Reforçar a busca ativa: pelo menos 2 empresas novas por mês, a partir do segundo mês",
+  t_meta: "Ampliar o alcance dos anúncios, com Google e redes já em ordem",
+  t_google: "Anúncio no Google, ligado ao perfil e às avaliações",
+};
+// A situação da empresa pelo que foi conferido. Cada uma tem a sugestão estratégica (vai para a imagem)
+// e um recado pronto para o fim do raio-x, que o Ricardo pode mudar. "min" é a parte dos pontos em ordem, em %.
+const RX_FAIXAS = [
+  { id: "ok", min: 85, nome: "Está ok",
+    estrategia: "A base está sólida. O próximo passo é transformar essa base em mais clientes novos, com rotina, anúncio e acompanhamento.",
+    recado: "Sua empresa está bem posicionada. O que sobra é refinar: pequenas melhorias nos pontos acima podem aumentar o seu resultado e o seu lucro sem você refazer nada do zero. Posso te mostrar, numa conversa rápida, por onde começar?" },
+  { id: "estavel", min: 65, nome: "Está estável",
+    estrategia: "A empresa funciona, mas estável também é parado. Fechar os pontos abaixo, na ordem certa, é o que destrava o crescimento.",
+    recado: "Sua empresa está estável, mas estável também é parada: enquanto você segura o que tem, quem aparece melhor leva o cliente novo. Os pontos acima mostram onde dá para crescer. A NEXO monta o plano e cuida da execução. Posso te explicar o caminho numa conversa rápida?" },
+  { id: "melhorias", min: 40, nome: "Cabe melhorias",
+    estrategia: "Há uma base, mas as lacunas abaixo podem estar levando o cliente para outra empresa. Fechar primeiro o Google e o atendimento é o caminho mais rápido para ver resultado.",
+    recado: "Há uma boa base, mas os pontos em falta podem estar custando clientes, e isso é difícil de enxergar de dentro da empresa. A estratégia deste raio-x coloca tudo em ordem, e a NEXO cuida da execução. Vamos conversar rápido sobre isso?" },
+  { id: "atencao", min: 0, nome: "Precisa de atenção",
+    estrategia: "Hoje a empresa perde cliente para quem aparece melhor. O caminho é montar a base na ordem certa: Google e reputação primeiro, depois o resto, e só então anúncio.",
+    recado: "Hoje a sua empresa precisa de atenção: quem procura o seu serviço tem poucos motivos para escolher você e acaba indo para outro. A boa notícia é que dá para resolver, em ordem e sem você precisar entender de marketing, porque a NEXO cuida de tudo. Posso te explicar como numa conversa rápida?" },
+];
+const faixaRx = s => s.vistos ? RX_FAIXAS.find(f => 100 * s.bons.length / s.vistos >= f.min) : null;
 const RX = {};   // o que está na tela, por empresa
 const RX_BUSCA = {};   // busca automática por empresa: "indo" ou "falhou"
 const RX_CONFERIDO = new Set();   // empresas cuja resposta do robô já foi conferida nesta visita
@@ -67,14 +118,15 @@ function resumoRx(r) {
     return { ...a, tem, falta, vistos: tem.length + falta.length };
   });
   const bons = areas.flatMap(a => a.tem.map(i => i[2])), faltam = areas.flatMap(a => a.falta.map(i => i[3]));
-  return { areas, bons, faltam, vistos: bons.length + faltam.length, precisa: areas.filter(a => a.falta.length) };
+  const melhorar = areas.flatMap(a => a.tem.map(([k, , frase]) => ({ frase, melhora: RX_MELHORA[k] })));
+  return { areas, bons, melhorar, faltam, vistos: bons.length + faltam.length, precisa: areas.filter(a => a.falta.length) };
 }
 // A solução de cada ponto que falta numa área, com os números do próprio cliente quando há.
 function solucoes(a, r) {
   // sem site, "abre no celular" já está dentro da solução do site
   return a.falta.filter(([k]) => !(k === "s_whats" && r.marcas.s_tem === "falta")).map(([k, , , problema]) => {
     const n = parseInt(r.avaliacoes, 10);
-    return { problema, solucao: k === "g_avaliacoes" && n < 20 ? `Programa de avaliações, para sair de ${n} e chegar a 20 em 90 dias` : RX_SOLUCAO[k] };
+    return { problema, dor: RX_DOR[k], solucao: k === "g_avaliacoes" && n < 20 ? `Programa de avaliações, para sair de ${n} e chegar a 20 em 90 dias` : RX_SOLUCAO[k] };
   });
 }
 function caixaSolucao(a, r) {
@@ -84,11 +136,13 @@ function caixaSolucao(a, r) {
 const noGoogle = r => [r.nota.trim() && `nota ${r.nota.trim().replace(".", ",")}`, r.avaliacoes.trim() && `${r.avaliacoes.trim()} ${r.avaliacoes.trim() === "1" ? "avaliação" : "avaliações"}`].filter(Boolean).join(" · ");
 
 function textoRaiox(c, r) {
-  const s = resumoRx(r), linhas = [`${oi(c)} Aqui é o Ricardo, da NEXO. Fiz o raio-x da ${c.nome}.`];
-  if (s.bons.length) linhas.push("", "*O que você já tem:*", ...s.bons.map(f => `✅ ${f}`));
-  if (s.faltam.length) linhas.push("", "*O que está faltando e como o Nexo 360 resolve:*",
-    ...s.precisa.flatMap(a => solucoes(a, r)).flatMap(x => ["", `⚠️ ${x.problema}`, `➡️ ${x.solucao}`]));
-  linhas.push("", "Posso te explicar numa conversa rápida?");
+  const s = resumoRx(r), f = faixaRx(s), linhas = [`${oi(c)} Aqui é o Ricardo, da NEXO. Fiz o raio-x da ${c.nome}.`];
+  if (f) linhas.push("", `*Situação da empresa: ${f.nome}.*`, `Sugestão estratégica: ${f.estrategia}`);
+  if (s.faltam.length) linhas.push("", "*O que está em falta na sua empresa:*",
+    ...s.precisa.flatMap(a => solucoes(a, r)).flatMap(x => ["", `⚠️ ${x.problema}`, `💬 ${x.dor}`, `➡️ ${x.solucao}`]));
+  if (s.bons.length) linhas.push("", "*O que já está bom e pode render mais:*",
+    ...s.melhorar.flatMap(m => ["", `✅ ${m.frase}`, `➡️ ${m.melhora}`]));
+  linhas.push("", r.recado.trim() || "Posso te explicar numa conversa rápida?");
   return linhas.join("\n");
 }
 const textoPedirDados = c => `${oi(c)} Aqui é o Ricardo, da NEXO. Para fazer o raio-x grátis da sua empresa, me manda:\n\n1. O nome da empresa, como está na fachada\n2. A cidade\n3. O @ do Instagram, se tiver\n4. O site, se tiver`;
@@ -256,7 +310,10 @@ function abaRaiox(c) {
       ${a.itens.map(([k, n]) => `<div class="rx-item"><span id="rx-${k}">${n}</span><span class="rx-marca" role="group" aria-labelledby="rx-${k}">${[["tem", "Tem"], ["falta", "Falta"]].map(([v, t]) => `<button type="button" data-rx-k="${k}" data-rx-v="${v}" aria-pressed="${r.marcas[k] === v}">${t}</button>`).join("")}</span></div>`).join("")}
       ${a.id === "google" ? `<div class="par rx-numeros">${entrada("Nota no Google (opcional)", "nota", 'type="text" inputmode="decimal" maxlength="3" placeholder="4,7"')}${entrada("Quantas avaliações (opcional)", "avaliacoes", 'type="text" inputmode="numeric" maxlength="6" placeholder="12"')}</div>` : ""}</div>
       <div class="rx-solucao" data-rx-solucao="${a.id}">${caixaSolucao(a, r)}</div></div></div>`).join("")}
-    <div class="folha"><label>Seu recado no fim do raio-x (opcional)<textarea data-rx-campo="recado" maxlength="240" placeholder="Ex.: dá para resolver o Google já no primeiro mês.">${esc(r.recado)}</textarea></label></div>
+    <div class="folha"><label>Seu recado no fim do raio-x (opcional)<textarea data-rx-campo="recado" maxlength="700" rows="4" placeholder="Escreva o seu, ou toque num texto pronto abaixo.">${esc(r.recado)}</textarea></label>
+      <p class="peq" data-rx-sugerida role="status"></p>
+      <div class="fila" role="group" aria-label="Textos prontos para o recado">${RX_FAIXAS.map(f => `<button type="button" class="btn" data-rx-faixa="${f.id}">${f.nome}</button>`).join("")}</div>
+      <p class="peq">Toque num texto pronto para usar. Depois é só mudar o que quiser.</p></div>
   </div>
   <div class="rx-fim"><h2>3. Mande para o cliente</h2><p class="peq"><span data-rx-conta></span> <span data-rx-salvo role="status"></span></p>
     <div class="fila"><button class="btn pri" data-rx-copiar>Copiar imagem</button><button class="btn" data-rx-baixar>Baixar imagem</button><button class="btn" data-rx-enviar hidden>Enviar imagem</button>
@@ -283,6 +340,9 @@ function montarRaiox(id) {
     const c = achar(id), s = resumoRx(r);
     desenharRaiox(tela, c, r);
     for (const a of s.areas) raiz.querySelector(`[data-rx-solucao="${a.id}"]`).innerHTML = caixaSolucao(a, r);
+    const f = faixaRx(s);
+    raiz.querySelector("[data-rx-sugerida]").textContent = f ? `Pelo que você marcou, a situação é: ${f.nome}.` : "";
+    raiz.querySelectorAll("[data-rx-faixa]").forEach(b => { b.toggleAttribute("data-sugerida", b.dataset.rxFaixa === f?.id); });
     raiz.querySelector("[data-rx-conta]").textContent = s.vistos ? `${s.vistos} de ${RX_TOTAL} itens marcados.` : "Marque os itens para liberar o envio.";
     raiz.querySelectorAll(".rx-fim button").forEach(b => { b.disabled = !s.vistos; });
     const zap = raiz.querySelector("[data-rx-zap]");
@@ -304,6 +364,10 @@ function montarRaiox(id) {
       const k = el.dataset.rxK;
       if (r.marcas[k] === el.dataset.rxV) delete r.marcas[k]; else r.marcas[k] = el.dataset.rxV;   // tocar de novo desmarca
       raiz.querySelectorAll(`[data-rx-k="${k}"]`).forEach(b => b.setAttribute("aria-pressed", r.marcas[k] === b.dataset.rxV));
+      pintar(); guardarRx(id);
+    } else if ((el = q("[data-rx-faixa]"))) {
+      r.recado = RX_FAIXAS.find(f => f.id === el.dataset.rxFaixa).recado;
+      raiz.querySelector('[data-rx-campo="recado"]').value = r.recado;
       pintar(); guardarRx(id);
     } else if (q("[data-rx-copiar]")) {
       try { await navigator.clipboard.write([new ClipboardItem({ "image/png": arquivo() })]); avisar("Imagem copiada. Cole na conversa com Ctrl+V."); }
@@ -378,6 +442,15 @@ function pintarRaiox(x, c, r) {
     y += 52;
   }
   if (noGoogle(r)) y = paragrafo(`No Google hoje: ${noGoogle(r)}`, M, y + 12, L, 32, 700, TINTA);
+  const faixa = faixaRx(s);
+  if (faixa) {
+    const l = linhas(faixa.estrategia, L - 64, 30, 500);
+    y += 34; caixa(M, y, L, l.length * 41 + 108, 18, "#E3EBFD");
+    texto(`Sugestão estratégica · ${faixa.nome}`, M + 32, y + 28, 28, 850, AZUL, L - 64);
+    let ty = y + 74;
+    for (const t of l) { texto(t, M + 32, ty, 30, 500, TINTA, L - 64); ty += 41; }
+    y += l.length * 41 + 108;
+  }
 
   const titulo = t => { y += 34; x.fillStyle = "#CBD6EE"; x.fillRect(M, y, L, 2); y += 34; texto(t, M, y, 40, 850, TINTA); y += 66; };
   const marcador = (cor, tipo, n) => {
@@ -387,16 +460,21 @@ function pintarRaiox(x, c, r) {
   };
   const pares = s.precisa.flatMap(a => solucoes(a, r));
   if (pares.length) {
-    titulo("O que falta e como a gente resolve");
+    titulo("O que está em falta na sua empresa");
     for (const p of pares) {
       marcador("#C22B35", "falta", "!");
-      y = paragrafo(p.problema, M + 62, y + 1, L - 62, 32, 700, TINTA) + 2;
-      y = paragrafo(`→ ${p.solucao}`, M + 62, y, L - 62, 30, 500, AZUL) + 24;
+      y = paragrafo(p.problema, M + 62, y + 1, L - 62, 32, 700, TINTA) + 4;
+      y = paragrafo(p.dor, M + 62, y, L - 62, 28, 500, SUAVE) + 6;
+      y = paragrafo(`→ ${p.solucao}`, M + 62, y, L - 62, 30, 600, AZUL) + 26;
     }
   }
-  if (s.bons.length) {
-    titulo("O que já está bom");
-    for (const f of s.bons) { marcador("#0A7A4B", "certo"); y = paragrafo(f, M + 62, y + 1, L - 62, 32, 500, TINTA) + 16; }
+  if (s.melhorar.length) {
+    titulo("O que já está bom e pode render mais");
+    for (const m of s.melhorar) {
+      marcador("#0A7A4B", "certo");
+      y = paragrafo(m.frase, M + 62, y + 1, L - 62, 32, 500, TINTA) + 4;
+      y = paragrafo(`→ ${m.melhora}`, M + 62, y, L - 62, 28, 500, AZUL) + 22;
+    }
   }
   if (s.precisa.length) {
     titulo("Quando começa");
