@@ -9,7 +9,7 @@ const sb = window.supabase.createClient(URL_BANCO, CHAVE_PUBLICA, { auth: { pers
 
 const SERVICOS = [["google", "Perfil do Google e avaliações"], ["site", "Site de uma página"], ["prospect", "NEXO Prospect (CRM e funil)"], ["relatorio", "Relatório mensal"], ["instagram", "Instagram: 3 posts por semana"], ["prospeccao", "Prospecção ativa"], ["anuncios", "Anúncios no Google e no Instagram"]];
 const NIVEIS = { basico: ["Básico", ["google", "site", "prospect", "relatorio"]], medio: ["Médio", ["google", "site", "prospect", "relatorio", "instagram", "prospeccao"]], avancado: ["Avançado", SERVICOS.map(s => s[0])] };
-const SIT = { raiox: ["Pediu raio-x", "azul"], conversa: ["Em conversa", "azul"], proposta: ["Proposta enviada", "warn"], ativo: ["Cliente ativo", "ok"], pausado: ["Pausado", ""], perdido: ["Não fechou", "bad"] };
+const SIT = { raiox: ["Pediu raio-x", "azul"], conversa: ["Em conversa", "azul"], proposta: ["Proposta enviada", "warn"], ativo: ["Cliente ativo", "ok"], pausado: ["Desativado", ""], perdido: ["Não fechou", "bad"] };
 const FUNIL = ["raiox", "conversa", "proposta", "ativo"];
 const ENTRADA = [["google_codigo", "Código de verificação do Google"], ["whatsapp", "WhatsApp da empresa"], ["fotos", "Um dia de fotos"], ["link_avaliacao", "Link para pedir avaliação"]];
 const ERROS = { sem_permissao: "Esta central é só do administrador da NEXO.", informe_o_nome: "Escreva o nome da empresa.", whatsapp_invalido: "Esse WhatsApp está incompleto. Use DDD e número.", cliente_nao_encontrado: "Esse cliente não existe mais.", pedido_nao_encontrado: "Esse pedido não foi encontrado.", informe_o_titulo: "Escreva o título do post.", link_invalido: "O link precisa começar com https://", post_nao_encontrado: "Esse post não existe mais.", imagem_invalida: "Essa imagem não pôde ser guardada. Use JPG ou PNG." };
@@ -36,6 +36,9 @@ const achar = id => D.clientes.find(c => c.id === id);
 const acharPost = id => D.posts.find(p => p.id === id);
 const daEmpresa = id => !EMPRESA || id === EMPRESA;
 const parado = c => ["pausado", "perdido"].includes(c.situacao);
+const botaoLigar = (c, classe) => { const o = parado(c) ? "Ativar" : "Desativar"; return `<button class="${classe}" data-${o.toLowerCase()}="${esc(c.id)}" aria-label="${o} ${esc(c.nome)}">${o}</button>`; };
+// Empresa desativada sai do Marketing, a não ser que ela mesma esteja escolhida.
+const noMarketing = p => { const c = achar(p.cliente_id); return !!c && daEmpresa(c.id) && (!parado(c) || EMPRESA === c.id); };
 const mesDoProjeto = c => { if (!c.inicio) return 0; const [a, m, d] = c.inicio.split("-").map(Number), [A, M, DD] = hoje().split("-").map(Number); return Math.max(1, (A - a) * 12 + (M - m) + (DD >= d ? 1 : 0)); };
 const zapLink = c => `https://wa.me/${c.whatsapp}?text=${encodeURIComponent(`Olá${c.contato ? ", " + c.contato.split(" ")[0] : ""}! Aqui é o Ricardo, da NEXO. `)}`;
 const msgErro = e => { const m = String(e?.message || e); for (const k in ERROS) if (m.includes(k)) return ERROS[k]; return "Não deu certo agora. Confira a internet e tente de novo."; };
@@ -151,7 +154,8 @@ function cartao(c) {
     <div class="fila selos">${c.nota ? selo("Nota " + c.nota, c.nota === "A" ? "ok" : c.nota === "B" ? "warn" : "") : ""}${c.nivel ? selo(NIVEIS[c.nivel][0], "azul") : ""}</div>
     <div class="passo${atr ? " atrasado" : ""}">${c.proxima_data ? `${atr ? "Atrasado: " : ""}${esc(c.proxima_acao || "Falar")} · ${dataBR(c.proxima_data)}` : "Sem próximo passo"}</div>
     ${c.situacao === "raiox" ? `<button class="leve" data-abrir-raiox="${esc(c.id)}">Fazer o raio-x</button>` : ""}
-    <select data-mover="${esc(c.id)}" aria-label="Situação de ${esc(c.nome)}">${Object.entries(SIT).map(([k, v]) => opc(k, v[0], c.situacao)).join("")}</select></div>`;
+    <select data-mover="${esc(c.id)}" aria-label="Situação de ${esc(c.nome)}">${Object.entries(SIT).map(([k, v]) => opc(k, v[0], c.situacao)).join("")}</select>
+    ${botaoLigar(c, "leve")}</div>`;
 }
 function filtrados() {
   const q = F.q.trim().toLowerCase();
@@ -160,7 +164,7 @@ function filtrados() {
 function colunas() {
   const l = filtrados(), fora = l.filter(c => !FUNIL.includes(c.situacao));
   return `<div class="colunas">${FUNIL.map(s => { const i = l.filter(c => c.situacao === s); return `<section class="coluna" data-col="${s}" aria-label="${SIT[s][0]}"><h2><span>${SIT[s][0]}</span><span class="conta">${i.length}</span></h2>${i.map(cartao).join("") || `<div class="vazio">Ninguém aqui</div>`}</section>`; }).join("")}</div>
-  ${fora.length ? `<details class="resto"><summary>Pausados e não fechados (${fora.length})</summary><div class="grade">${fora.map(cartao).join("")}</div></details>` : ""}`;
+  ${fora.length ? `<details class="resto"><summary>Desativados e não fechados (${fora.length})</summary><div class="grade">${fora.map(cartao).join("")}</div></details>` : ""}`;
 }
 function vClientes() {
   return `<div class="topo"><div><h1>Clientes</h1><p class="sub">Do pedido de raio-x ao contrato.</p></div><div class="fila"><button class="btn" data-novo-raiox>Fazer raio-x</button><button class="btn pri" data-novo>Novo cliente</button></div></div>
@@ -200,7 +204,7 @@ function vCliente(id) {
   const c = achar(id);
   if (!c) return `<h1>Cliente não encontrado</h1><p><a href="#/clientes">Voltar para Clientes</a></p>`;
   return `<a href="#/clientes">← Clientes</a><div class="topo ficha"><div class="quem-e">${marcaDe(c)}<div><h1>${esc(c.nome)}</h1><p class="sub">${esc([c.ramo, c.cidade].filter(Boolean).join(" · "))} ${selo(SIT[c.situacao][0], SIT[c.situacao][1])}</p></div></div>
-  <div class="fila">${c.whatsapp ? `<a class="btn pri" href="${esc(zapLink(c))}" target="_blank" rel="noopener">Abrir WhatsApp</a>` : ""}${xis(`data-excluir="${esc(c.id)}"`, c.nome)}</div></div>
+  <div class="fila">${c.whatsapp ? `<a class="btn pri" href="${esc(zapLink(c))}" target="_blank" rel="noopener">Abrir WhatsApp</a>` : ""}${botaoLigar(c, "btn")}<button class="btn perigo" data-excluir="${esc(c.id)}">Excluir</button></div></div>
   <div class="abas" role="tablist">${[["resumo", "Resumo"], ["raiox", "Raio-x"], ["marketing", "Marketing"], ["contrato", "Contrato e serviços"]].map(([k, n]) => `<button role="tab" aria-selected="${ABA === k}" data-aba="${k}">${n}</button>`).join("")}</div>
   ${ABA === "contrato" ? abaContrato(c) : ABA === "marketing" ? abaMarketing(c) : ABA === "raiox" ? abaRaiox(c) : abaResumo(c)}`;
 }
@@ -255,7 +259,7 @@ function cardPost(p) {
 const ordenar = (l, aba) => aba === "publicados" ? [...l].sort((a, b) => String(b.data).localeCompare(String(a.data))).slice(0, 30) : l;
 const paraRever = () => (D.casa || []).filter(x => x.status === "revisar" || x.status === "erro");
 function abasDoMarketing(atual) {
-  const meus = D.posts.filter(p => achar(p.cliente_id) && daEmpresa(p.cliente_id));
+  const meus = D.posts.filter(noMarketing);
   const aba = (k, nome, n, href) => `<a href="${href}" ${atual === k ? 'aria-current="page"' : ""}>${nome}${n ? ` <span class="conta">${n}</span>` : ""}</a>`;
   return `<nav class="abas" aria-label="Partes do Marketing">${Object.entries(ABAS_MKT).map(([k, [nome, st]]) => aba(k, nome, k === "publicados" ? 0 : meus.filter(p => st.includes(p.status)).length, rumoMkt(k))).join("")}<span class="separa"></span>${aba("marcas", "Minhas marcas", paraRever().length, "#/marketing/marcas")}</nav>`;
 }
@@ -263,7 +267,7 @@ function vMarketing(aba) {
   const cabeca = `<div class="topo"><div><h1>Marketing</h1><p class="sub">${soEsta() || "Os posts de todas as empresas. Nada é publicado sozinho."}</p></div>${D.clientes.length && !D.semPosts ? `<button class="btn pri" data-novo-post="">Novo post</button>` : ""}</div>${abasDoMarketing(aba)}`;
   if (D.semPosts) return `${cabeca}<div class="vazio-tela"><p><b>Falta ligar o banco do Marketing.</b></p><p class="peq">Os posts dos clientes aparecem aqui depois disso.</p></div>`;
   if (!D.clientes.length) return `${cabeca}<div class="vazio-tela"><p><b>Cadastre a primeira empresa para planejar os posts dela.</b></p><button class="btn pri" data-novo>Cadastrar empresa</button></div>`;
-  const meus = D.posts.filter(p => achar(p.cliente_id) && daEmpresa(p.cliente_id));
+  const meus = D.posts.filter(noMarketing);
   const lista = ordenar(meus.filter(p => ABAS_MKT[aba][1].includes(p.status)), aba);
   const doCliente = EMPRESA && aba === "aprovar" ? caixaLink(achar(EMPRESA)) : "";
   if (lista.length) return `${cabeca}${doCliente}<div class="posts">${lista.map(cardPost).join("")}</div>`;
@@ -290,7 +294,9 @@ function janelaPost(p, clienteId, dia) {
     ${campo("Título ou tema", "titulo", x.titulo, 'type="text" required maxlength="160"')}
     <div class="par"><label>Formato<select name="tipo">${Object.entries(TIPOS).map(([k, n]) => opc(k, n, x.tipo)).join("")}</select></label>${campo("Dia de publicar", "data", x.data, 'type="date"')}</div>
     <label>Legenda<textarea name="legenda" maxlength="2200">${esc(x.legenda)}</textarea></label>
-    ${campo("Link do vídeo ou arquivo (opcional)", "link", x.link, 'type="url" placeholder="https://" maxlength="600"')}
+    <label>Foto ou vídeo do computador<input type="file" name="arquivo" accept="image/*,video/mp4,video/quicktime"></label>
+    <p class="peq">A foto vira a arte do post. Vídeo: MP4 ou MOV, até 50 MB.</p>
+    ${campo("Ou cole o link do vídeo (opcional)", "link", x.link, 'type="url" placeholder="https://" maxlength="600"')}
     <label>Situação<select name="status">${Object.entries(POST_ST).map(([k, v]) => opc(k, v[0], x.status)).join("")}</select></label>
     <div class="fila"><button class="btn pri">Salvar post</button><button class="btn" name="depois" value="arte">Salvar e criar arte</button><button type="button" class="btn" data-fechar>Cancelar</button>${p ? `<button type="button" class="btn perigo" data-excluir-post="${esc(p.id)}">Excluir</button>` : ""}</div></form>`);
 }
@@ -334,6 +340,38 @@ const emPng = dataUrl => new Promise((ok, falhou) => {
   i.onerror = falhou; i.src = dataUrl;
 });
 
+/* ---------------------------------------------------------------- arquivo enviado no post */
+// O vídeo fica no armazenamento privado; o post leva um link curto, que a função nexo360-arquivo abre.
+const PASTA_ARQUIVOS = "00000000-0000-4000-a000-000000000002/00000000-0000-4000-a000-000000000201";
+const VIDEOS = { "video/mp4": "mp4", "video/quicktime": "mov" };
+// Um quadro do vídeo vira a capa do post. Se o navegador não abrir o vídeo, fica sem capa.
+const capaDoVideo = arquivo => new Promise(ok => {
+  const v = document.createElement("video"), url = URL.createObjectURL(arquivo);
+  const fim = r => { clearTimeout(prazo); URL.revokeObjectURL(url); ok(r); };
+  const prazo = setTimeout(() => fim(null), 6000);
+  v.muted = true; v.preload = "auto"; v.onerror = () => fim(null);
+  v.onloadeddata = () => { v.currentTime = Math.min(1, (v.duration || 1) / 2); };
+  v.onseeked = () => { const t = document.createElement("canvas"); t.width = v.videoWidth; t.height = v.videoHeight; if (!t.width) return fim(null); t.getContext("2d").drawImage(v, 0, 0); fim(t); };
+  v.src = url;
+});
+// Devolve o que o arquivo acrescenta ao post, ou null (com o aviso já dado).
+async function prepararArquivo(arquivo) {
+  const recusa = texto => { avisar(texto, true); return null; };
+  if (arquivo.type.startsWith("image/")) {
+    try { return imagensDaArte(await createImageBitmap(arquivo)); }
+    catch { return recusa("Não consegui abrir essa imagem. Use JPG ou PNG."); }
+  }
+  const fim = VIDEOS[arquivo.type];
+  if (!fim) return recusa("Esse tipo não entra. Envie uma foto ou um vídeo MP4 ou MOV.");
+  if (arquivo.size > 50 * 1024 * 1024) return recusa("O vídeo passa de 50 MB. Envie um menor ou cole o link dele.");
+  avisar("Enviando o vídeo. Não feche a tela.");
+  const nome = `${crypto.randomUUID()}.${fim}`;
+  const { error } = await sb.storage.from("nexo-anexos").upload(`${PASTA_ARQUIVOS}/${nome}`, arquivo, { contentType: arquivo.type });
+  if (error) return recusa("O vídeo não subiu. Confira a internet e tente de novo.");
+  const capa = await capaDoVideo(arquivo);
+  return { link: `${URL_BANCO}/functions/v1/nexo360-arquivo?a=${nome}`, ...(capa ? imagensDaArte(capa) : {}) };
+}
+
 /* ---------------------------------------------------------------- casca e navegação */
 const rota = () => { const [t, id] = location.hash.replace(/^#\//, "").split("/"); return { t: ["clientes", "cliente", "marketing", "prospect", "arte"].includes(t) ? t : "hoje", id }; };
 // Prospect e Marketing por dentro da Central: cada um abre uma vez e depois só aparece ou some.
@@ -353,7 +391,7 @@ function desenhar() {
   const aba = r.t !== "marketing" ? "" : r.id === "marcas" || ABAS_MKT[r.id] ? r.id : "aprovar";
   const quadro = r.t === "prospect" ? "prospect" : aba === "marcas" ? "marketing" : null;
   const item = (k, nome, atual, num) => `<a href="#/${k}" ${atual ? 'aria-current="page"' : ""}><span>${nome}</span>${num ? `<span class="conta">${num}</span>` : ""}</a>`;
-  const esperando = D.posts.filter(p => ["aprovar", "ajustar"].includes(p.status) && achar(p.cliente_id) && daEmpresa(p.cliente_id)).length;
+  const esperando = D.posts.filter(p => ["aprovar", "ajustar"].includes(p.status) && noMarketing(p)).length;
   const tela = r.t === "prospect" ? "" : quadro === "marketing" ? abasDoMarketing("marcas") : r.t === "arte" ? vArte(r.id) : r.t === "cliente" ? vCliente(r.id) : r.t === "clientes" ? vClientes() : r.t === "marketing" ? vMarketing(aba) : vHoje();
   const seletor = quadro ? "" : `<label class="quem"><span>Empresa</span><select id="empresa">${opc("", "Todas as empresas", EMPRESA)}${[...D.clientes].sort((a, b) => a.nome.localeCompare(b.nome)).map(c => opc(c.id, c.nome, EMPRESA)).join("")}<option value="__nova">+ Cadastrar empresa</option></select></label>`;
   $("#app").innerHTML = `<div class="casca${quadro ? " embutido" : ""}"><aside><div class="cabeca"><a class="marca" href="#/hoje"><img src="nexo-r.webp" alt="NEXO" width="46" height="35"><span>Nexo 360</span></a>${seletor}</div>
@@ -443,8 +481,16 @@ document.addEventListener("submit", async ev => {
     return;
   }
   if (tipo === "post") {
-    const p = await salvarPost(f.dataset.id || null, v, "Post salvo.", botao);
+    const { arquivo, ...dados } = v;
+    let doArquivo = {};
+    if (arquivo?.size) {
+      botao.disabled = true;
+      doArquivo = await prepararArquivo(arquivo);
+      if (!doArquivo) { botao.disabled = false; return; }
+    }
+    const p = await salvarPost(f.dataset.id || null, { ...dados, ...doArquivo }, "Post salvo.", botao);
     if (!p) return;
+    if (doArquivo.arte) ARTES[p.id] = doArquivo.arte;
     $("#janela").close();
     if (ev.submitter?.value === "arte") return irPara("#/arte/" + p.id);
     if (rota().t === "marketing") return irPara(rumoMkt(abaDe(p.status)));
@@ -557,9 +603,19 @@ document.addEventListener("click", async ev => {
     if (await salvar(id, { proxima_acao: "", proxima_data: "" }, "Feito. Agora anote o próximo passo.", el)) { ABA = "resumo"; location.hash = "#/cliente/" + id; }
     return;
   }
+  if ((el = q("[data-desativar]"))) {   // guarda onde estava, para o Ativar devolver ao mesmo lugar
+    const c = achar(el.dataset.desativar);
+    if (await salvar(c.id, { situacao: "pausado", entrada: { ...c.entrada, antes: c.situacao } }, "Desativado. Fica guardado no fim da página Clientes.", el)) desenhar();
+    return;
+  }
+  if ((el = q("[data-ativar]"))) {
+    const c = achar(el.dataset.ativar), volta = FUNIL.includes(c.entrada?.antes) ? c.entrada.antes : "ativo";
+    if (await salvar(c.id, { situacao: volta }, `Ativado: ${SIT[volta][0]}.`, el)) desenhar();
+    return;
+  }
   if ((el = q("[data-excluir]"))) {
     const c = achar(el.dataset.excluir);
-    janela(`<h2>Excluir ${esc(c.nome)}?</h2><p>Sai de todos os lugares: Hoje, Clientes, Marketing, os posts e o link de aprovação.${c.lead_id || estadoRx(c).prospect ? " O contato dela no Prospect também é apagado." : ""}</p><div class="fila"><button class="btn perigo" data-confirmar="${esc(c.id)}">Excluir</button><button class="btn" data-fechar>Cancelar</button></div>`);
+    janela(`<h2>Excluir ${esc(c.nome)}?</h2><p>Sai de todos os lugares: Hoje, Clientes, Marketing, os posts e o link de aprovação.${c.lead_id || estadoRx(c).prospect ? " O contato dela no Prospect também é apagado." : ""}${parado(c) ? "" : " Se for só parar por um tempo, use Desativar."}</p><div class="fila"><button class="btn perigo" data-confirmar="${esc(c.id)}">Excluir</button><button class="btn" data-fechar>Cancelar</button></div>`);
     return;
   }
   if ((el = q("[data-descartar]"))) {
