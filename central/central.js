@@ -384,7 +384,7 @@ async function prepararArquivo(arquivo) {
 }
 
 /* ---------------------------------------------------------------- casca e navegação */
-const rota = () => { const [t, id] = location.hash.replace(/^#\//, "").split("/"); return { t: ["clientes", "cliente", "marketing", "prospect", "arte"].includes(t) ? t : "hoje", id }; };
+const rota = () => { const [t, id] = location.hash.replace(/^#\//, "").split("/"); return { t: ["clientes", "cliente", "marketing", "prospect", "arte", "orcamento"].includes(t) ? t : "hoje", id }; };
 // Prospect e Marketing por dentro da Central: cada um abre uma vez e depois só aparece ou some.
 function mostrarQuadro(qual) {
   const caixa = $("#quadros");
@@ -406,7 +406,7 @@ function desenhar() {
   const r = rota();
   const aba = r.t !== "marketing" ? "" : r.id === "marcas" || ABAS_MKT[r.id] ? r.id : "aprovar";
   const quadro = r.t === "prospect" ? "prospect" : aba === "marcas" ? "marketing" : null;
-  const tela = r.t === "prospect" ? "" : quadro === "marketing" ? abasDoMarketing("marcas") : r.t === "arte" ? vArte(r.id) : r.t === "cliente" ? vCliente(r.id) : r.t === "clientes" ? vClientes() : r.t === "marketing" ? vMarketing(aba) : vHoje();
+  const tela = r.t === "prospect" ? "" : quadro === "marketing" ? abasDoMarketing("marcas") : r.t === "arte" ? vArte(r.id) : r.t === "orcamento" ? `<p class="carregando">Preparando o orçamento…</p>` : r.t === "cliente" ? vCliente(r.id) : r.t === "clientes" ? vClientes() : r.t === "marketing" ? vMarketing(aba) : vHoje();
   const seletor = quadro ? "" : `<label class="quem"><span>Empresa</span><select id="empresa">${opc("", "Todas as empresas", EMPRESA)}${[...D.clientes].sort((a, b) => a.nome.localeCompare(b.nome)).map(c => opc(c.id, c.nome, EMPRESA)).join("")}<option value="__nova">+ Cadastrar empresa</option></select></label>`;
   $("#app").innerHTML = `<div class="casca${quadro ? " embutido" : ""}"><aside><div class="cabeca"><a class="marca" href="#/hoje"><img src="nexo-r.webp" alt="NEXO" width="46" height="35"><span>Nexo 360</span></a>${seletor}</div>
     <nav aria-label="Menu principal">${menu(r)}</nav>
@@ -416,6 +416,7 @@ function desenhar() {
   const marcada = $(".abas [aria-current=page]");   // no celular as abas rolam de lado: a atual fica à vista
   if (marcada) marcada.parentElement.scrollLeft = marcada.offsetLeft - marcada.parentElement.offsetLeft - 40;
   if (r.t === "arte") montarArte(r.id);
+  if (r.t === "orcamento") orcamentoDoProspect(r.id);
   if (r.t === "cliente" && ABA === "raiox") montarRaiox(r.id);
 }
 async function salvar(id, dados, ok, botao) {
@@ -461,14 +462,18 @@ function novoRaiox() {
   });
 }
 // Raio-x de quem o Prospect já achou: leva os dados junto e não cadastra duas vezes.
+const doProspect = id => D.clientes.find(c => c.lead_id === id || c.entrada?.raiox?.prospect?.id === id);
+async function clienteDoProspect(id, situacao, ok, botao, denovo) {
+  const tem = doProspect(id);
+  if (tem) return tem;
+  const e = (await contatosDoProspect(denovo)).find(x => x.id === id);
+  if (!e) return null;
+  const zap = String(e.whatsapp || "").replace(/\D/g, "");
+  return salvar(null, { nome: e.nome, cidade: e.cidade || "", ramo: e.segmento || "", whatsapp: zap.length >= 10 && zap.length <= 15 ? zap : "", situacao,
+    entrada: { raiox: { marcas: {}, prospect: { id: e.id, texto: e.presenca_digital || "" } } } }, ok, botao);
+}
 async function raioxDoProspect(id, botao) {
-  const tem = D.clientes.find(c => c.lead_id === id || c.entrada?.raiox?.prospect?.id === id);
-  let c = tem;
-  if (!c) {
-    const e = (await contatosDoProspect()).find(x => x.id === id), zap = String(e.whatsapp || "").replace(/\D/g, "");
-    c = await salvar(null, { nome: e.nome, cidade: e.cidade || "", ramo: e.segmento || "", whatsapp: zap.length >= 10 && zap.length <= 15 ? zap : "", situacao: "raiox",
-      entrada: { raiox: { marcas: {}, prospect: { id: e.id, texto: e.presenca_digital || "" } } } }, "Empresa no funil.", botao);
-  }
+  const c = await clienteDoProspect(id, "raiox", "Empresa no funil.", botao);
   if (c) { $("#janela").close(); ABA = "raiox"; if (EMPRESA) escolherEmpresa(c.id); irPara("#/cliente/" + c.id); }
 }
 const paraCentavos = t => { const s = String(t).trim(); if (!s) return ""; const n = Number(s.replace(/\./g, "").replace(",", ".")); return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) : null; };

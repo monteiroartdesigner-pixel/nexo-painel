@@ -820,6 +820,9 @@ async function mudarStatus(id, status, silencioso) {
 }
 
 /* ============================================================ FICHA DO LEAD */
+// Orçamento pelo financeiro: só o administrador da NEXO, na empresa da casa. Abre a Central, que cadastra o contato como
+// cliente (se ainda não for) e monta a proposta no financeiro. Dentro da Central, troca a tela dela; sozinho, abre outra aba.
+const orcamento360 = e => S.master && S.casa ? `<a class="btn sm pri" data-orcamento360 href="central/#/orcamento/${encodeURIComponent(e.id)}" target="${window.top === window ? "_blank" : "_top"}" rel="noopener" title="Abre a Central: o contato vira cliente e a proposta é montada no financeiro">${ic("edit")}Fazer orçamento</a>` : "";
 let fichaAba = "visao";
 async function abrirFicha(id) {
   const d = $("#drawer"), e0 = S.empresas.find(x => x.id === id);
@@ -862,7 +865,7 @@ function pintarFicha(f) {
         <div class="row">${(dv.opcoes || []).map(o => `<button class="btn sm" data-resp="${esc(o)}" ${pode ? "" : "disabled"}>${esc(o)}</button>`).join("")}
           <input class="input" data-outro placeholder="Outra resposta…" maxlength="160" style="flex:1 1 160px;min-height:30px;height:30px" ${pode ? "" : "disabled"}>
           <button class="btn sm pri" data-enviar ${pode ? "" : "disabled"}>Responder</button></div></div>`; })()}
-      ${pode ? `<div class="row">${[["retorno", "Pediu retorno", "cal"], ["abordagem", "Registrar contato", "wa"], ["resposta", "Resposta", "mail"], ["proposta", "Proposta", "edit"], ["contrato", "Contrato", "target"], ["nota", "Anotação", "edit"]].map(([t, n, i]) => `<button class="btn sm" data-reg="${t}">${ic(i)}${n}</button>`).join("")}</div>` : ""}
+      ${pode ? `<div class="row">${[["retorno", "Pediu retorno", "cal"], ["abordagem", "Registrar contato", "wa"], ["resposta", "Resposta", "mail"], ["proposta", "Proposta", "edit"], ["contrato", "Contrato", "target"], ["nota", "Anotação", "edit"]].map(([t, n, i]) => `<button class="btn sm" data-reg="${t}">${ic(i)}${n}</button>`).join("")}${orcamento360(e)}</div>` : ""}
       <div class="tabs" role="tablist">${[["visao", "Oportunidade"], ["tarefas", `Tarefas (${(f.tarefas || []).filter(t => !t.feita).length})`], ["historico", "Histórico"]].map(([k, n]) => `<button role="tab" data-aba="${k}" aria-selected="${fichaAba === k}">${n}</button>`).join("")}</div>
       <div id="fAba"></div>
       ${f._semCrm ? `<div class="alert warn">${ic("alert")}<div>Histórico e tarefas aparecem depois da atualização do banco (migração do CRM).</div></div>` : ""}
@@ -1326,7 +1329,7 @@ async function iniciar() {
   const emp = comVendas.find(e => e.id === escolhida)
     || (ctx.plataforma ? comVendas.find(e => e.slug === "nexo-inteligencia") : null)
     || comVendas.find(e => e.papel === "dono") || comVendas[0];
-  S.master = !!ctx.plataforma;
+  S.master = !!ctx.plataforma; S.casa = emp?.slug === "nexo-inteligencia";
   $("#telaLogin").classList.add("oculto"); $("#telaApp").classList.remove("oculto"); expVideo?.parar();
   $("#quem").textContent = S.email;
   if (!emp) { $("#main").innerHTML = `<div class="card"><div class="empty"><h2>Sem acesso à área de Vendas</h2><p class="muted" style="margin:0;max-width:440px">O login ${esc(S.email)} ainda não está liberado no Nexo Prospect. Peça à NEXO para liberar este e-mail. Se acabaram de liberar, atualize a página.</p></div></div>`; return; }

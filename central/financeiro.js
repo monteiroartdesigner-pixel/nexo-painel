@@ -41,6 +41,7 @@ function finChegou() {
   const r = rota(), nav = $("aside nav"), aba = $("#fin-aba"), c = aba && achar(r.id);
   if (nav) nav.innerHTML = menu(r);
   if (c) aba.outerHTML = abaFinanceiro(c);
+  const faixa = $("#fin-faixa-nivel"); if (faixa) faixa.textContent = faixaDoNivel($("#janela [data-fin-nivel]")?.value);
   if (r.t !== "hoje" || $("#janela").open) return;
   const aberto = $("details.resto")?.open;
   desenhar();
@@ -157,6 +158,24 @@ async function fazerOrcamento(f, botao) {
     <p class="peq">${[como, r.proposta?.criada ? "A proposta é um rascunho: confira os textos, escreva o desafio do cliente e envie." : r.proposta ? "Abri a mesma proposta, para não duplicar." : "Monte a proposta no editor."].filter(Boolean).join(" ")}</p>
     <div class="fila">${fora(r.abrir, "Abrir a proposta", "btn pri")}<button class="btn" data-fechar>Fechar</button></div>`);
   carregarFinanceiro();
+}
+
+// Chegou do Prospect (#/orcamento/<contato>): o contato vira cliente da Central, se ainda não for, e o orçamento abre.
+// O endereço troca para a ficha do cliente, para o "voltar" do navegador não repetir o pedido.
+let ORCANDO = "";
+async function orcamentoDoProspect(id) {
+  if (ORCANDO === id) return;
+  ORCANDO = id;
+  let c = null;
+  try { c = await clienteDoProspect(id, "conversa", "Contato do Prospect cadastrado na Central.", null, true); }
+  catch (e) { avisar(msgErro(e), true); }
+  ORCANDO = "";
+  if (rota().t !== "orcamento" || rota().id !== id) return;   // ele já foi para outra tela
+  if (!c) { if (!$(".toast.ruim")) avisar("Não achei esse contato no Prospect.", true); return location.replace("#/clientes"); }
+  ABA = "financeiro";
+  if (EMPRESA) escolherEmpresa(c.id);
+  location.replace("#/cliente/" + c.id);
+  janelaOrcamento(c, false);
 }
 
 document.addEventListener("submit", ev => { if (ev.target.dataset.form === "orcamento") { ev.preventDefault(); fazerOrcamento(ev.target, ev.submitter || ev.target.querySelector("button.pri")); } });
