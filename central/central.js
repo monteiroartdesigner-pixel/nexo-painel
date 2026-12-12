@@ -1,7 +1,8 @@
 /* Central Nexo 360: Hoje, marketing das empresas, funil de clientes, ficha e contrato.
    Mesmo login do Prospect. Banco: nexo360_painel, nexo360_salvar_cliente, nexo360_importar_pedido, nexo360_excluir_cliente,
    nexo360_posts, nexo360_salvar_post, nexo360_excluir_post, nexo360_arte, nexo360_links, nexo360_link_novo (o link em que o
-   cliente aprova sozinho, página aprovar.html) e, só para ler as marcas da NEXO, nexo_conteudos. */
+   cliente aprova sozinho, página aprovar.html) e, só para ler as marcas da NEXO, nexo_conteudos.
+   O financeiro (propostas e faturas) fica em financeiro.js. */
 "use strict";
 const URL_BANCO = "https://rtjcvvjmmljizkjnztlb.supabase.co";
 const CHAVE_PUBLICA = "sb_publishable_wInsjqMkI_MVpK8zJFbfeg_A-SPDB6y";   // chave pública (a mesma do Prospect)
@@ -90,7 +91,9 @@ async function carregar() {
     else telaRecado("Não carregou", msgErro(e));
     return false;
   }
-  desenhar(); return true;
+  desenhar();
+  FIN = null; carregarFinanceiro();   // o financeiro é um extra: chega depois e, se falhar, o resto continua
+  return true;
 }
 const soEsta = () => EMPRESA ? `Só ${esc(achar(EMPRESA)?.nome)}. <button class="leve" data-todas>Ver todas as empresas</button>` : "";
 
@@ -100,6 +103,7 @@ function afazeres() {
   if (!EMPRESA) for (const p of D.pedidos) l.push({ t: `Novo pedido de raio-x: ${p.nome}`, s: [p.contato, p.cidade, p.ramo].filter(Boolean).join(" · "), acao: `<button class="btn pri" data-importar="${esc(p.lead_id)}">Fazer o raio-x</button>${xis(`data-descartar="${esc(p.lead_id)}"`, p.nome)}` });
   for (const c of vivos.filter(c => c.proxima_data && c.proxima_data <= h).sort((a, b) => a.proxima_data.localeCompare(b.proxima_data)))
     l.push({ t: `${c.proxima_acao || "Falar com o cliente"}: ${c.nome}`, s: c.proxima_data < h ? `Atrasado desde ${dataBR(c.proxima_data)}` : "Para hoje", ruim: c.proxima_data < h, c, id: c.id, feito: true, acao: c.situacao === "raiox" ? `<button class="btn" data-abrir-raiox="${esc(c.id)}">Fazer raio-x</button>` : "" });
+  l.push(...finAfazeres(vivos));
   for (const p of D.posts) {
     const c = vivos.find(x => x.id === p.cliente_id);
     if (!c) continue;
@@ -148,6 +152,7 @@ function vHoje() {
   <section><h2>Precisa de você${l.length ? ` <span class="conta">${l.length}</span>` : ""}</h2>
   ${l.length ? `<ol class="lista">${l.slice(0, 6).map(linhaAfazer).join("")}</ol>${resto.length ? `<details class="resto"><summary>Ver mais ${resto.length}</summary><ol class="lista">${resto.map((a, i) => linhaAfazer(a, i + 6)).join("")}</ol></details>` : ""}`
     : `<div class="vazio-tela"><p><b>Nada pendente.</b></p><p class="peq">Cadastre uma empresa ou espere um pedido de raio-x pelo site.</p><button class="btn pri" data-novo>Cadastrar empresa</button></div>`}</section>
+  ${finHoje()}
   ${semana()}`;
 }
 
@@ -211,8 +216,8 @@ function vCliente(id) {
   if (!c) return `<h1>Cliente não encontrado</h1><p><a href="#/clientes">Voltar para Clientes</a></p>`;
   return `<a href="#/clientes">← Clientes</a><div class="topo ficha"><div class="quem-e">${marcaDe(c)}<div><h1>${esc(c.nome)}</h1><p class="sub">${esc([c.ramo, c.cidade].filter(Boolean).join(" · "))} ${selo(SIT[c.situacao][0], SIT[c.situacao][1])}</p></div></div>
   <div class="fila">${c.whatsapp ? `<a class="btn pri" href="${esc(zapLink(c))}" target="_blank" rel="noopener">Abrir WhatsApp</a>` : ""}${botaoLigar(c, "btn")}<button class="btn perigo" data-excluir="${esc(c.id)}">Excluir</button></div></div>
-  <div class="abas" role="tablist">${[["resumo", "Resumo"], ["raiox", "Raio-x"], ["marketing", "Marketing"], ["contrato", "Contrato e serviços"]].map(([k, n]) => `<button role="tab" aria-selected="${ABA === k}" data-aba="${k}">${n}</button>`).join("")}</div>
-  ${ABA === "contrato" ? abaContrato(c) : ABA === "marketing" ? abaMarketing(c) : ABA === "raiox" ? abaRaiox(c) : abaResumo(c)}`;
+  <div class="abas" role="tablist">${[["resumo", "Resumo"], ["raiox", "Raio-x"], ["marketing", "Marketing"], ["financeiro", "Financeiro"], ["contrato", "Contrato e serviços"]].map(([k, n]) => `<button role="tab" aria-selected="${ABA === k}" data-aba="${k}">${n}</button>`).join("")}</div>
+  ${ABA === "contrato" ? abaContrato(c) : ABA === "financeiro" ? abaFinanceiro(c) : ABA === "marketing" ? abaMarketing(c) : ABA === "raiox" ? abaRaiox(c) : abaResumo(c)}`;
 }
 
 /* ---------------------------------------------------------------- Marketing */
@@ -392,16 +397,19 @@ function mostrarQuadro(qual) {
   for (const f of caixa.children) f.hidden = f.dataset.quadro !== qual;
 }
 function fecharQuadros() { const caixa = $("#quadros"); caixa.innerHTML = ""; caixa.hidden = true; }
-function desenhar() {
-  const r = rota(), n = afazeres().length;
-  const aba = r.t !== "marketing" ? "" : r.id === "marcas" || ABAS_MKT[r.id] ? r.id : "aprovar";
-  const quadro = r.t === "prospect" ? "prospect" : aba === "marcas" ? "marketing" : null;
+function menu(r) {
   const item = (k, nome, atual, num) => `<a href="#/${k}" ${atual ? 'aria-current="page"' : ""}><span>${nome}</span>${num ? `<span class="conta">${num}</span>` : ""}</a>`;
   const esperando = D.posts.filter(p => ["aprovar", "ajustar"].includes(p.status) && noMarketing(p)).length;
+  return `${item("hoje", "Hoje", r.t === "hoje", afazeres().length)}${item("marketing", "Marketing", r.t === "marketing" || r.t === "arte", esperando)}${item("clientes", "Clientes", r.t === "clientes" || r.t === "cliente")}${item("prospect", "Prospect", r.t === "prospect")}<a class="fora" href="${FINANCEIRO}" target="_blank" rel="noopener"><span>Financeiro<span aria-hidden="true"> ↗</span></span>${FIN?.geral?.atrasadas ? `<span class="conta" title="Faturas em atraso">${FIN.geral.atrasadas}</span>` : ""}</a>`;
+}
+function desenhar() {
+  const r = rota();
+  const aba = r.t !== "marketing" ? "" : r.id === "marcas" || ABAS_MKT[r.id] ? r.id : "aprovar";
+  const quadro = r.t === "prospect" ? "prospect" : aba === "marcas" ? "marketing" : null;
   const tela = r.t === "prospect" ? "" : quadro === "marketing" ? abasDoMarketing("marcas") : r.t === "arte" ? vArte(r.id) : r.t === "cliente" ? vCliente(r.id) : r.t === "clientes" ? vClientes() : r.t === "marketing" ? vMarketing(aba) : vHoje();
   const seletor = quadro ? "" : `<label class="quem"><span>Empresa</span><select id="empresa">${opc("", "Todas as empresas", EMPRESA)}${[...D.clientes].sort((a, b) => a.nome.localeCompare(b.nome)).map(c => opc(c.id, c.nome, EMPRESA)).join("")}<option value="__nova">+ Cadastrar empresa</option></select></label>`;
   $("#app").innerHTML = `<div class="casca${quadro ? " embutido" : ""}"><aside><div class="cabeca"><a class="marca" href="#/hoje"><img src="nexo-r.webp" alt="NEXO" width="46" height="35"><span>Nexo 360</span></a>${seletor}</div>
-    <nav aria-label="Menu principal">${item("hoje", "Hoje", r.t === "hoje", n)}${item("marketing", "Marketing", r.t === "marketing" || r.t === "arte", esperando)}${item("clientes", "Clientes", r.t === "clientes" || r.t === "cliente")}${item("prospect", "Prospect", r.t === "prospect")}</nav>
+    <nav aria-label="Menu principal">${menu(r)}</nav>
     <div class="fim"><button class="sair" data-sair>Sair</button></div></aside>
     <main>${tela}</main></div>`;
   mostrarQuadro(quadro);
