@@ -4,7 +4,11 @@
    O que entra na tela: aba Financeiro na ficha (empresa, propostas, faturas), "Fazer orçamento" (monta a proposta no
    financeiro com o nível e a mensalidade) e, no Hoje, o que há para cobrar. Se o financeiro não responder, o resto segue. */
 "use strict";
-const FINANCEIRO = "https://powderblue-fish-614576.hostingersite.com";
+// O financeiro mora num endereço do mesmo domínio da Central: assim ele abre por DENTRO da Central (quadro),
+// já logado, sem outra aba. Num endereço de outro domínio o navegador não guarda o login dentro do quadro;
+// nesse caso (FIN_DENTRO falso) os links voltam a abrir em outra aba.
+const FINANCEIRO = "https://financeiro.nexoprospect.com";
+const FIN_DENTRO = /(^|\.)nexoprospect\.com$/.test(new URL(FINANCEIRO).hostname);
 let FIN = null;   // null = consultando · { erro } = não respondeu · { clientes, geral, niveis } = respondeu
 const FIN_ERROS = { sem_login: "Sua sessão acabou. Saia e entre de novo na Central.", sem_permissao: "O financeiro só responde ao administrador da NEXO.",
   central_fora_do_ar: "O financeiro não conseguiu conferir o seu login agora. Tente de novo em um minuto.", cliente_nao_encontrado: "O financeiro não achou este cliente na Central. Recarregue a página.",
@@ -15,7 +19,8 @@ const fimErro = e => FIN_ERROS[String(e?.message || e)] || "O financeiro não re
 const SIT_FIN = { lead: ["Lead", ""], prospect: ["Em negociação", "azul"], active: ["Cliente ativo", "ok"], inactive: ["Inativo", ""], lost: ["Perdido", "bad"] };
 const PROP_ST = { draft: ["Rascunho", ""], sent: ["Enviada", "warn"], approved: ["Aprovada", "ok"], rejected: ["Rejeitada", "bad"] };
 const FAT_ST = { paga: ["Paga", "ok"], atrasada: ["Em atraso", "bad"], aberta: ["Em aberto", ""] };
-const fora = (caminho, rotulo, classe = "btn") => `<a class="${classe}" href="${esc(FINANCEIRO + caminho)}" target="_blank" rel="noopener">${rotulo}<span aria-hidden="true"> ↗</span></a>`;
+// Link para uma página do financeiro. Com o financeiro por dentro, o clique fica na Central (ver o "click" abaixo).
+const fora = (caminho, rotulo, classe = "btn") => `<a class="${classe}" href="${esc(FINANCEIRO + caminho)}" target="_blank" rel="noopener">${rotulo}${FIN_DENTRO ? "" : '<span aria-hidden="true"> ↗</span>'}</a>`;
 const finDe = id => FIN?.clientes?.[id] || null;
 
 async function ponte(acao, extra = {}) {
@@ -39,7 +44,7 @@ async function carregarFinanceiro() {
 function finChegou() {
   if (!$(".casca")) return;
   const r = rota(), nav = $("aside nav"), aba = $("#fin-aba"), c = aba && achar(r.id);
-  if (nav) nav.innerHTML = menu(r);
+  if (nav) { nav.innerHTML = menu(r); menuAVista(); }
   if (c) aba.outerHTML = abaFinanceiro(c);
   const faixa = $("#fin-faixa-nivel"); if (faixa) faixa.textContent = faixaDoNivel($("#janela [data-fin-nivel]")?.value);
   if (r.t !== "hoje" || $("#janela").open) return;
@@ -177,6 +182,69 @@ async function orcamentoDoProspect(id) {
   location.replace("#/cliente/" + c.id);
   janelaOrcamento(c, false);
 }
+
+// ---- Login único: o financeiro abre já logado ----------------------------------------------------
+// A Central pede ao financeiro um bilhete de 60 segundos, de uso único, com o login de quem está aqui, e abre o
+// endereço do bilhete. Lá só entra quem já é administrador do financeiro com o mesmo e-mail. Sem bilhete (outro
+// e-mail, financeiro fora do ar), abre o endereço de sempre e o financeiro pede a senha dele.
+// O bilhete tem prazo para chegar: financeiro lento não deixa a aba nova parada em branco.
+const dentroDe = (ms, pedido) => Promise.race([pedido, new Promise((_, nao) => setTimeout(() => nao(new Error("demorou")), ms))]);
+// Só vale o endereço da entrada do próprio financeiro: qualquer outra resposta é tratada como falha.
+async function bilhete(caminho, prazo) {
+  const r = await dentroDe(prazo, ponte("entrar", { para: caminho }));
+  if (typeof r.entrar !== "string" || !r.entrar.startsWith("/_api/bridge/entrar?")) throw new Error("fora_do_ar");
+  return FINANCEIRO + r.entrar;
+}
+async function enderecoLogado(caminho) {
+  try { return await bilhete(caminho, 8000); }
+  catch { return FINANCEIRO + caminho; }
+}
+// Veio da tela de entrada do financeiro ("Entrar pela Central Nexo 360"): devolve a pessoa para lá, já dentro.
+let ENTRANDO = false;
+async function entrarNoFinanceiro() {
+  if (ENTRANDO) return;
+  ENTRANDO = true;
+  let destino;
+  try { destino = await bilhete("/", 10000); }
+  catch (e) { destino = FINANCEIRO + "/login?central=" + (String(e?.message) === "sem_conta" ? "sem-conta" : "falhou"); }
+  location.replace(destino);
+}
+// O financeiro por dentro da Central (rota #/financeiro). O quadro fica aberto ao trocar de tela; um link para
+// uma página de lá (#/financeiro/<caminho>) leva o quadro até ela, sempre pelo bilhete (abre já logado).
+let FIN_PEDIDO = null;
+function quadroFinanceiro(caminho) {
+  const caixa = $("#quadros");
+  let f = $('iframe[data-quadro="financeiro"]', caixa);
+  if (!f) {
+    f = document.createElement("iframe");
+    f.dataset.quadro = "financeiro"; f.title = "NEXO Financeiro"; f.allow = "clipboard-write";
+    caixa.append(f);
+    FIN_PEDIDO = null;
+  }
+  if (!caminho && FIN_PEDIDO) return;            // voltou ao Financeiro: fica onde estava
+  const pedido = caminho || "/";
+  FIN_PEDIDO = pedido;
+  enderecoLogado(pedido).then(u => { if (FIN_PEDIDO === pedido && f.isConnected) f.src = u; });
+}
+const caminhoDoFinanceiro = a => a.pathname + a.search;
+const irAoFinanceiro = caminho => { const j = $("#janela"); if (j?.open) j.close(); location.hash = "#/financeiro/" + encodeURIComponent(caminho); };
+
+document.addEventListener("click", ev => {
+  const a = ev.target.closest("a[href]");
+  if (!a || a.origin !== FINANCEIRO || ev.defaultPrevented || ev.button || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+  if (FIN_DENTRO) { ev.preventDefault(); return irAoFinanceiro(caminhoDoFinanceiro(a)); }
+  const aba = window.open("", "_blank");   // abre no clique (depois da consulta o navegador barraria); o endereço vem em seguida
+  if (!aba) return;                         // janela barrada: o link segue como sempre
+  ev.preventDefault();
+  try {
+    aba.opener = null;
+    aba.document.title = "Abrindo o financeiro…";
+    aba.document.documentElement.style.background = "#05060b";
+    aba.document.body.style.cssText = "margin:0;min-height:100vh;display:grid;place-items:center;color:#c9d0e0;font:500 15px system-ui,sans-serif";
+    aba.document.body.textContent = "Abrindo o financeiro…";
+  } catch { /* só enfeite */ }
+  enderecoLogado(caminhoDoFinanceiro(a)).then(u => { if (!aba.closed) aba.location.replace(u); });
+});
 
 document.addEventListener("submit", ev => { if (ev.target.dataset.form === "orcamento") { ev.preventDefault(); fazerOrcamento(ev.target, ev.submitter || ev.target.querySelector("button.pri")); } });
 document.addEventListener("change", ev => { if (ev.target.matches("[data-fin-nivel]")) $("#fin-faixa-nivel").textContent = faixaDoNivel(ev.target.value); });

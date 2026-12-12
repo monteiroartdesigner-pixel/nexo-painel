@@ -18,8 +18,8 @@ window.SITE = {
 
   // NEXO MASTER: os pedidos do raio-x entram na aba Raio-X; o login fica no rodapé ("Acesso da equipe").
   master: {
-    pedido: "https://powderblue-fish-614576.hostingersite.com/_api/raiox/submit",
-    login: "https://powderblue-fish-614576.hostingersite.com/login",
+    pedido: "https://financeiro.nexoprospect.com/_api/raiox/submit",
+    login: "https://financeiro.nexoprospect.com/login",
   },
 
 };

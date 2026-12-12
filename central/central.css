@@ -288,7 +288,8 @@ dialog img.grande{display:block;max-width:100%;max-height:68vh;margin:0 auto 14p
  .quem span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
  .quem select{margin:0}
  aside nav{position:fixed;bottom:0;left:0;right:64px;height:56px;flex-direction:row;background:var(--marinho);box-shadow:inset 0 1px 0 var(--aco);padding:6px;gap:2px;z-index:10}
- aside nav a{flex:1;justify-content:center;font-size:13px;padding:8px 4px;gap:5px;white-space:nowrap}
+ aside nav a{flex:1 1 auto;min-width:0;justify-content:center;font-size:12px;padding:8px 3px;gap:4px;white-space:nowrap}
+ aside nav a .conta{padding:0 5px}
  aside{box-shadow:none}
  aside nav a[aria-current=page]{background:rgb(29 70 196/.42);box-shadow:inset 0 2px 0 var(--azul)}
  .fim{position:fixed;bottom:0;right:0;width:64px;height:56px;justify-content:center;padding:6px;background:var(--marinho);box-shadow:inset 0 1px 0 var(--aco);z-index:10}
@@ -323,3 +324,10 @@ dialog img.grande{display:block;max-width:100%;max-height:68vh;margin:0 auto 14p
 .fila.centro{justify-content:center}
 @media (max-width:860px){aside nav a.fora{display:none}.fin-faixa>.btn{margin-left:0}}
 @media (prefers-reduced-motion:reduce){*{transition:none !important}}
+
+/* celular estreito: o menu de baixo desliza de lado em vez de cortar os nomes */
+@media (max-width:380px){
+ aside nav{overflow-x:auto;scrollbar-width:none}
+ aside nav::-webkit-scrollbar{display:none}
+ aside nav a{flex:0 0 auto;padding:8px 7px}
+}

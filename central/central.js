@@ -384,11 +384,11 @@ async function prepararArquivo(arquivo) {
 }
 
 /* ---------------------------------------------------------------- casca e navegação */
-const rota = () => { const [t, id] = location.hash.replace(/^#\//, "").split("/"); return { t: ["clientes", "cliente", "marketing", "prospect", "arte", "orcamento"].includes(t) ? t : "hoje", id }; };
+const rota = () => { const [t, id] = location.hash.replace(/^#\//, "").split("/"); return { t: ["clientes", "cliente", "marketing", "prospect", "arte", "orcamento", "entrar-financeiro", "financeiro"].includes(t) ? t : "hoje", id }; };
 // Prospect e Marketing por dentro da Central: cada um abre uma vez e depois só aparece ou some.
 function mostrarQuadro(qual) {
   const caixa = $("#quadros");
-  if (qual && !$(`iframe[data-quadro="${qual}"]`, caixa)) {
+  if (qual && QUADROS[qual] && !$(`iframe[data-quadro="${qual}"]`, caixa)) {
     const f = document.createElement("iframe");
     f.dataset.quadro = qual; f.title = QUADROS[qual][1]; f.allow = "clipboard-write; web-share"; f.src = QUADROS[qual][0];
     caixa.append(f);
@@ -400,23 +400,32 @@ function fecharQuadros() { const caixa = $("#quadros"); caixa.innerHTML = ""; ca
 function menu(r) {
   const item = (k, nome, atual, num) => `<a href="#/${k}" ${atual ? 'aria-current="page"' : ""}><span>${nome}</span>${num ? `<span class="conta">${num}</span>` : ""}</a>`;
   const esperando = D.posts.filter(p => ["aprovar", "ajustar"].includes(p.status) && noMarketing(p)).length;
-  return `${item("hoje", "Hoje", r.t === "hoje", afazeres().length)}${item("marketing", "Marketing", r.t === "marketing" || r.t === "arte", esperando)}${item("clientes", "Clientes", r.t === "clientes" || r.t === "cliente")}${item("prospect", "Prospect", r.t === "prospect")}<a class="fora" href="${FINANCEIRO}" target="_blank" rel="noopener"><span>Financeiro<span aria-hidden="true"> ↗</span></span>${FIN?.geral?.atrasadas ? `<span class="conta" title="Faturas em atraso">${FIN.geral.atrasadas}</span>` : ""}</a>`;
+  return `${item("hoje", "Hoje", r.t === "hoje", afazeres().length)}${item("marketing", "Marketing", r.t === "marketing" || r.t === "arte", esperando)}${item("clientes", "Clientes", r.t === "clientes" || r.t === "cliente")}${item("prospect", "Prospect", r.t === "prospect")}${FIN_DENTRO ? item("financeiro", "Financeiro", r.t === "financeiro", FIN?.geral?.atrasadas) : `<a class="fora" href="${FINANCEIRO}" target="_blank" rel="noopener"><span>Financeiro<span aria-hidden="true"> ↗</span></span>${FIN?.geral?.atrasadas ? `<span class="conta" title="Faturas em atraso">${FIN.geral.atrasadas}</span>` : ""}</a>`}`;
+}
+// No celular estreito o menu de baixo rola de lado: o item da tela atual fica à vista.
+function menuAVista() {
+  const atual = $("aside nav [aria-current=page]"), nav = atual?.parentElement;
+  if (nav && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = atual.offsetLeft - nav.offsetLeft - 40;
 }
 function desenhar() {
   const r = rota();
   const aba = r.t !== "marketing" ? "" : r.id === "marcas" || ABAS_MKT[r.id] ? r.id : "aprovar";
-  const quadro = r.t === "prospect" ? "prospect" : aba === "marcas" ? "marketing" : null;
-  const tela = r.t === "prospect" ? "" : quadro === "marketing" ? abasDoMarketing("marcas") : r.t === "arte" ? vArte(r.id) : r.t === "orcamento" ? `<p class="carregando">Preparando o orçamento…</p>` : r.t === "cliente" ? vCliente(r.id) : r.t === "clientes" ? vClientes() : r.t === "marketing" ? vMarketing(aba) : vHoje();
+  const noFin = r.t === "financeiro" && FIN_DENTRO;
+  const quadro = r.t === "prospect" ? "prospect" : noFin ? "financeiro" : aba === "marcas" ? "marketing" : null;
+  const tela = r.t === "prospect" || noFin ? "" : quadro === "marketing" ? abasDoMarketing("marcas") : r.t === "arte" ? vArte(r.id) : r.t === "orcamento" ? `<p class="carregando">Preparando o orçamento…</p>` : r.t === "entrar-financeiro" ? `<p class="carregando">Abrindo o financeiro…</p>` : r.t === "cliente" ? vCliente(r.id) : r.t === "clientes" ? vClientes() : r.t === "marketing" ? vMarketing(aba) : vHoje();
   const seletor = quadro ? "" : `<label class="quem"><span>Empresa</span><select id="empresa">${opc("", "Todas as empresas", EMPRESA)}${[...D.clientes].sort((a, b) => a.nome.localeCompare(b.nome)).map(c => opc(c.id, c.nome, EMPRESA)).join("")}<option value="__nova">+ Cadastrar empresa</option></select></label>`;
   $("#app").innerHTML = `<div class="casca${quadro ? " embutido" : ""}"><aside><div class="cabeca"><a class="marca" href="#/hoje"><img src="nexo-r.webp" alt="NEXO" width="46" height="35"><span>Nexo 360</span></a>${seletor}</div>
     <nav aria-label="Menu principal">${menu(r)}</nav>
     <div class="fim"><button class="sair" data-sair>Sair</button></div></aside>
     <main>${tela}</main></div>`;
+  if (noFin) quadroFinanceiro(r.id ? decodeURIComponent(r.id) : null);
   mostrarQuadro(quadro);
   const marcada = $(".abas [aria-current=page]");   // no celular as abas rolam de lado: a atual fica à vista
   if (marcada) marcada.parentElement.scrollLeft = marcada.offsetLeft - marcada.parentElement.offsetLeft - 40;
+  menuAVista();
   if (r.t === "arte") montarArte(r.id);
   if (r.t === "orcamento") orcamentoDoProspect(r.id);
+  if (r.t === "entrar-financeiro") entrarNoFinanceiro();
   if (r.t === "cliente" && ABA === "raiox") montarRaiox(r.id);
 }
 async function salvar(id, dados, ok, botao) {

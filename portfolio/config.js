@@ -9,7 +9,7 @@ window.SITE = {
   // "Login master" do rodapé (26/11/2026): leva ao NEXO MASTER, onde ficam propostas e orçamentos.
   // Para trocar o destino, mude só esta linha.
   sistema: {
-    url: "https://powderblue-fish-614576.hostingersite.com/login",
+    url: "https://financeiro.nexoprospect.com/login",
   },
 
   // Sem formulário: o contato é pelo WhatsApp.
