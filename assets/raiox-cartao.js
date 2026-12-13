@@ -157,13 +157,34 @@
       await navigator.share({ files: [arq] });
     } catch (err) { if (err?.name !== "AbortError") toast("Não deu para compartilhar daqui. Use Baixar.", true); }
   }
+  const textoDe = e => `Oi, tudo bem? Aqui é o Ricardo, da NEXO. Fiz um raio-x rápido da ${e.nome} no Google e no Instagram: o que já está bom e o que dá para melhorar. Segue aqui, sem compromisso.`;
+  // Enviar no WhatsApp: no celular abre o compartilhar (imagem + texto, escolhe o WhatsApp); no computador copia a imagem
+  // e abre a conversa com o texto pronto: lá é só colar a imagem (Ctrl+V) e enviar. Quem aperta enviar é sempre o Ricardo.
+  async function enviarWhats(e, r) {
+    // no Windows o navegador também compartilha, mas abre a janela do sistema: o compartilhar fica só para tela de toque
+    if (matchMedia("(pointer: coarse)").matches && podeCompartilhar()) {
+      try {
+        const arq = new File([await blobDe(await desenhar(e, r))], nomeArquivo(e), { type: "image/png" });
+        await navigator.share({ files: [arq], text: textoDe(e) });
+      } catch (err) { if (err?.name !== "AbortError") toast("Não deu para compartilhar daqui. Use Baixar.", true); }
+      return;
+    }
+    let copiou = false;
+    try { await navigator.clipboard.write([new ClipboardItem({ "image/png": desenhar(e, r).then(blobDe) })]); copiou = true; } catch { /* segue: abre a conversa mesmo assim */ }
+    const url = `https://wa.me/${String(e.whatsapp).replace(/\D/g, "")}?text=${encodeURIComponent(textoDe(e))}`;
+    const janela = window.open(url, "_blank");
+    if (janela) janela.opener = null;
+    toast(copiou ? "Imagem copiada. Na conversa, cole a imagem (Ctrl+V) e envie." : "Abri a conversa. Baixe a imagem e anexe no WhatsApp.", !copiou);
+    if (!janela) toast("O navegador bloqueou a nova aba. Libere pop-ups para o nexoprospect.com.", true);
+  }
   const podeCompartilhar = () => { try { return !!navigator.canShare?.({ files: [new File([""], "a.png", { type: "image/png" })] }); } catch { return false; } };
 
-  function botoes(comVer = true) {
-    return `${comVer ? `<button class="btn sm pri" data-rxc="ver">Ver raio-x</button>` : ""}
+  function botoes(comVer = true, e = {}) {
+    return `${e.whatsapp ? `<button class="btn sm pri" data-rxc="whats">${ic("wa")}Enviar no WhatsApp</button>` : ""}
+      ${comVer ? `<button class="btn sm${e.whatsapp ? "" : " pri"}" data-rxc="ver">Ver raio-x</button>` : ""}
       <button class="btn sm" data-rxc="baixar">Baixar imagem</button>
       ${navigator.clipboard?.write && window.ClipboardItem ? `<button class="btn sm" data-rxc="copiar">${ic("copy")}Copiar imagem</button>` : ""}
-      ${podeCompartilhar() ? `<button class="btn sm" data-rxc="compartilhar">${ic("wa")}Compartilhar</button>` : ""}`;
+      ${podeCompartilhar() && !e.whatsapp ? `<button class="btn sm" data-rxc="compartilhar">${ic("wa")}Compartilhar</button>` : ""}`;
   }
   function fontes(r) {
     const item = (rot, p) => `<li><span class="t2">${esc(rot)}:</span> ${esc(p.t)}${urlSegura(p.onde) ? ` · <a href="${hrefSeguro(p.onde)}" target="_blank" rel="noopener">onde vimos</a>` : ""}</li>`;
@@ -177,8 +198,8 @@
     const r = S.master && S.casa ? raioxDe(e) : null;
     if (!r) return "";
     return `<section class="card" data-rx-cartao style="padding:14px 16px;display:grid;gap:8px">
-      <div><b>Raio-x para abrir a conversa</b><div class="peq muted">Uma tela de celular com o que está bom e o que dá para melhorar. Confira as fontes e mande você mesmo: nada vai sozinho.</div></div>
-      <div class="row">${botoes()}</div>
+      <div><b>Raio-x para abrir a conversa</b><div class="peq muted">Uma tela de celular com o que está bom e o que dá para melhorar. Confira as fontes e envie você mesmo: nada vai sozinho.</div></div>
+      <div class="row">${botoes(true, e)}</div>
       <details><summary class="peq">Conferir as fontes (${r.melhorar.length + r.bom.length + (r.google ? 1 : 0)})</summary>${fontes(r)}</details>
     </section>`;
   };
@@ -187,7 +208,8 @@
     $$("[data-rxc]", raiz).forEach(b => b.onclick = async () => {
       const acao = b.dataset.rxc; b.disabled = true;
       try {
-        if (acao === "ver") await ver(e, r);
+        if (acao === "whats") await enviarWhats(e, r);
+        else if (acao === "ver") await ver(e, r);
         else if (acao === "baixar") await baixar(e, r);
         else if (acao === "copiar") await copiar(e, r);
         else await compartilhar(e, r);
@@ -198,7 +220,7 @@
     const cv = await desenhar(e, r), url = URL.createObjectURL(await blobDe(cv));
     abrirModal(`<div class="modal-h"><h2>Raio-x · ${esc(e.nome)}</h2><p class="muted" style="margin:6px 0 0">Assim o cliente vê no celular.</p></div>
       <div class="modal-b" style="display:grid;justify-items:center"><img src="${url}" alt="Raio-x de ${esc(e.nome)}" style="width:min(100%,340px);height:auto;border-radius:14px;box-shadow:0 6px 24px rgba(0,0,0,.35)"></div>
-      <div class="modal-f" style="flex-wrap:wrap">${botoes(false)}<button class="btn ghost" data-fechar>Fechar</button></div>`,
+      <div class="modal-f" style="flex-wrap:wrap">${botoes(false, e)}<button class="btn ghost" data-fechar>Fechar</button></div>`,
       m => ligar(m, e, r));
   }
   window.rxCartaoLigar = function (d, e) {

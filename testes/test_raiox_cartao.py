@@ -63,6 +63,40 @@ class RaioxNaFicha(unittest.TestCase):
         self.assertEqual(pg.locator('#modal [data-rxc="ver"]').count(), 0)
         self.assertEqual(p.erros, [])
 
+    def test_enviar_no_whatsapp_abre_a_conversa_com_o_texto(self):
+        p = self.pagina()
+        p.ctx.grant_permissions(["clipboard-read", "clipboard-write"], origin=t.BASE)
+        p.ctx.route("https://wa.me/**", lambda r: r.fulfill(content_type="text/html", body="<h1>whatsapp de mentira</h1>"))
+        pg = self.abrir_ficha(p)
+        b = pg.locator('#drawer [data-rxc="whats"]')
+        self.assertEqual(b.inner_text().strip(), "Enviar no WhatsApp")
+        with p.ctx.expect_page() as nova:
+            b.click()
+        url = nova.value.url
+        self.assertTrue(url.startswith("https://wa.me/"), url)
+        self.assertIn("raio-x", url.lower().replace("%20", " "))
+        pg.wait_for_selector("#toast.on")
+        self.assertIn("Imagem copiada", pg.inner_text("#toast"))
+        self.assertEqual(p.erros, [])
+
+    def test_dentro_da_central_tambem_envia(self):
+        p = self.pagina()
+        p.ctx.grant_permissions(["clipboard-read", "clipboard-write"], origin=t.BASE)
+        p.ctx.route("https://wa.me/**", lambda r: r.fulfill(content_type="text/html", body="<h1>whatsapp de mentira</h1>"))
+        # a Central mostra o Prospect num quadro, com a mesma permissão que a Central de verdade dá (central.js)
+        p.ctx.route("**/central/**", lambda r: r.fulfill(content_type="text/html; charset=utf-8",
+                    body="<!doctype html><title>central</title><iframe src='/#/crm' allow='clipboard-write; web-share' style='width:1200px;height:850px;border:0'></iframe>"))
+        pg = p.abrir("/central/#/prospect", 2500)
+        quadro = pg.frame_locator("iframe")
+        quadro.locator('.kc[data-id="e1"]').click()
+        b = quadro.locator('#drawer [data-rxc="whats"]')
+        b.wait_for()
+        with p.ctx.expect_page() as nova:
+            b.click()
+        self.assertTrue(nova.value.url.startswith("https://wa.me/"), nova.value.url)
+        self.assertIn("Imagem copiada", quadro.locator("#toast").inner_text())
+        self.assertEqual(p.erros, [])
+
     def test_baixar_entrega_um_png(self):
         p = self.pagina()
         pg = self.abrir_ficha(p)
