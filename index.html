@@ -384,7 +384,7 @@ tbody tr{cursor:pointer;transition:background var(--t)} tbody tr:hover{backgroun
 <script src="assets/fila-envio.js?v=20261208a"></script>
 <script src="assets/rodizio.js?v=20261126a"></script>
 <script src="assets/raiox360.js?v=1"></script>
-<script src="assets/raiox-cartao.js?v=2"></script>
+<script src="assets/raiox-cartao.js?v=3"></script>
 <script src="assets/vendedora.js?v=20261126a"></script>
 <script>
 "use strict";
@@ -558,7 +558,14 @@ function pintarNav() {
   if (typeof appPintar === "function") appPintar();   // botão "Baixar app" e o balãozinho de clientes para responder
   if (typeof abPintar === "function") abPintar();     // aviso de busca que não rodou
 }
-window.addEventListener("hashchange", () => { pintarNav(); render(); window.scrollTo(0, 0); });
+window.addEventListener("hashchange", () => { pintarNav(); render(); window.scrollTo(0, 0); fichaDoLink(); });
+// "Abrir no Prospect" do Hoje da Central chega como #/crm?ficha=<id>: abre a ficha e tira o pedido do endereço.
+function fichaDoLink() {
+  const m = location.hash.match(/[?&]ficha=([\w-]{1,64})(?:&|$)/);
+  if (!m || !S.agente) return;
+  history.replaceState(null, "", location.pathname + location.search + "#/crm");
+  abrirFicha(m[1]);
+}
 // Plano (assets/plano.js): o Prospect inteiro pede o recurso "prospect"; o WhatsApp e SDR pede o dele. Meu plano nunca tranca.
 const PRO_RECURSO = { rodizio: "prospect", inicio: "prospect", cadastro: "prospect", links: "prospect", crm: "prospect", enviar: "prospect", tarefas: "prospect", campanhas: "prospect", whatsapp: "prospect_sdr_whatsapp", conversas: "prospect_sdr_whatsapp", canais: "prospect_sdr_whatsapp" };
 const empresaDoModulo = () => S.empresaId;
@@ -1350,7 +1357,7 @@ async function iniciar() {
   $("#main").innerHTML = `<div class="sk" style="height:34px;width:260px"></div><div class="grid g-kpi">${"<div class='sk' style='height:92px'></div>".repeat(5)}</div><div class="sk" style="height:280px"></div>`;
   try { await carregarTudo(); } catch (e) { $("#main").innerHTML = `<div class="alert warn">${ic("alert")}<div>${esc(msgErro(e))}</div></div>`; return; }
   if (ROD.dados && !MODS.includes(MOD_RODIZIO)) MODS.splice(MODS.findIndex(m => m[0] === "plano"), 0, MOD_RODIZIO);
-  pintarNav(); render();
+  pintarNav(); render(); fichaDoLink();
   // Master olhando a empresa de um cliente: aviso fixo no topo, para não confundir com a NEXO.
   if (ctx.plataforma && emp.slug !== "nexo-inteligencia") {
     document.body.insertAdjacentHTML("afterbegin", `<div class="aviso-cliente" role="status">Você está vendo a empresa <b>${esc(emp.nome)}</b>, que é cliente. Tudo o que mudar aqui muda para ela. <button type="button" id="voltarNexo">Voltar para a NEXO</button></div>`);

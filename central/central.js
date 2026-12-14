@@ -77,8 +77,9 @@ async function carregar() {
   try {
     const painel = await rpc("nexo360_painel", {});
     // O Marketing é um extra: se falhar, o resto da Central continua funcionando.
-    const [posts, casa, links] = await Promise.allSettled([rpc("nexo360_posts", {}), rpc("nexo_conteudos", { p_agente: AGENTE_CASA }), rpc("nexo360_links", {})]);
+    const [posts, casa, links, prospect] = await Promise.allSettled([rpc("nexo360_posts", {}), rpc("nexo_conteudos", { p_agente: AGENTE_CASA }), rpc("nexo360_links", {}), rpc("nexo_prospect_raiox_hoje", {})]);
     D = { ...painel, posts: posts.status === "fulfilled" ? posts.value || [] : [], semPosts: posts.status === "rejected",
+      prospect: prospect.status === "fulfilled" && Array.isArray(prospect.value) ? prospect.value : [],   // o Prospect também é um extra
       casa: casa.status === "fulfilled" && Array.isArray(casa.value) ? casa.value : null,
       links: links.status === "fulfilled" ? links.value || {} : null };
     if (EMPRESA && !achar(EMPRESA)) escolherEmpresa("");
@@ -113,6 +114,15 @@ function afazeres() {
     else if (p.status === "aprovar") l.push({ t: `Cliente ainda não aprovou: ${p.titulo}`, s: c.nome, c, p, acao: ir("Ver post") });
     else if (p.status === "ideia" && p.data && p.data <= emDias(2)) l.push({ t: `Fazer a arte: ${p.titulo}`, s: `${c.nome} · ${p.data < h ? "era para " + dataBR(p.data) : "sai em " + dataBR(p.data)}`, ruim: p.data < h, c, p, acao: `<a class="btn" href="#/arte/${esc(p.id)}">Criar arte</a>` });
   }
+  if (!EMPRESA) {
+    // Marketing da própria NEXO: as peças do robô esperando revisão (antes só apareciam dentro do Marketing)
+    const rever = paraRever().length;
+    if (rever) l.push({ nexo: true, t: "Revisar o Marketing da NEXO", s: `${plural(rever, "peça esperando", "peças esperando")} você. Nada é publicado sozinho.`, acao: `<a class="btn" href="#/marketing/marcas">Ver as peças</a>` });
+    // Prospect: quem ainda não recebeu contato. Com raio-x é só enviar; sem, monta-se com um clique na ficha.
+    for (const p of (D.prospect || []).slice(0, 5)) l.push({ t: `${p.tem_raiox ? "Enviar o raio-x" : "Montar o raio-x"}: ${p.nome}`,
+      s: [p.cidade, p.whatsapp ? "tem WhatsApp" : "só Instagram", "Prospect"].filter(Boolean).join(" · "), quem: { id: p.id, nome: p.nome },
+      acao: `<a class="btn" href="#/prospect/${esc(p.id)}">Abrir no Prospect</a>` });
+  }
   for (const c of vivos.filter(c => c.reuniao && c.reuniao >= h && c.reuniao <= emDias(7)).sort((a, b) => a.reuniao.localeCompare(b.reuniao)))
     l.push({ t: `Reunião com ${c.nome}`, s: c.reuniao === h ? "É hoje" : `Em ${dataBR(c.reuniao)}`, c, id: c.id });
   for (const c of vivos.filter(c => !c.proxima_data)) l.push({ t: `Definir o próximo passo: ${c.nome}`, s: SIT[c.situacao][0] + ". Sem data, o cliente some da sua vista.", c, id: c.id });
@@ -123,7 +133,8 @@ function afazeres() {
   return l;
 }
 function linhaAfazer(a, i) {
-  const figura = a.p?.miniatura ? `<img class="mini" src="${esc(a.p.miniatura)}" alt="">` : a.c ? marcaDe(a.c) : `<span class="sigla novo" aria-hidden="true">+</span>`;
+  const figura = a.p?.miniatura ? `<img class="mini" src="${esc(a.p.miniatura)}" alt="">` : a.c || a.quem ? marcaDe(a.c || a.quem)
+    : a.nexo ? `<img class="mini" src="nexo-r.webp" alt="" style="object-fit:contain;padding:6px;background:#0b1220">` : `<span class="sigla novo" aria-hidden="true">+</span>`;
   return `<li class="afazer">${figura}<div class="texto"><b>${esc(a.t)}</b><div class="peq${a.ruim ? " ruim" : ""}">${esc(a.s)}</div></div>
     <div class="fila">${a.acao || ""}${a.feito ? `<button class="btn" data-feito="${esc(a.id)}">Feito</button>` : ""}${a.id ? `<a class="btn ${i === 0 ? "pri" : ""}" href="#/cliente/${esc(a.id)}">Abrir</a>` : ""}</div></li>`;
 }
@@ -386,13 +397,13 @@ async function prepararArquivo(arquivo) {
 /* ---------------------------------------------------------------- casca e navegação */
 const rota = () => { const [t, id] = location.hash.replace(/^#\//, "").split("/"); return { t: ["clientes", "cliente", "marketing", "prospect", "arte", "orcamento", "entrar-financeiro", "financeiro"].includes(t) ? t : "hoje", id }; };
 // Prospect e Marketing por dentro da Central: cada um abre uma vez e depois só aparece ou some.
-function mostrarQuadro(qual) {
-  const caixa = $("#quadros");
-  if (qual && QUADROS[qual] && !$(`iframe[data-quadro="${qual}"]`, caixa)) {
+function mostrarQuadro(qual, ficha) {
+  const caixa = $("#quadros"), velho = qual && $(`iframe[data-quadro="${qual}"]`, caixa), pedido = ficha ? "#/crm?ficha=" + encodeURIComponent(ficha) : "";
+  if (qual && QUADROS[qual] && !velho) {
     const f = document.createElement("iframe");
-    f.dataset.quadro = qual; f.title = QUADROS[qual][1]; f.allow = "clipboard-write; web-share"; f.src = QUADROS[qual][0];
+    f.dataset.quadro = qual; f.title = QUADROS[qual][1]; f.allow = "clipboard-write; web-share"; f.src = QUADROS[qual][0] + pedido;
     caixa.append(f);
-  }
+  } else if (velho && pedido) { try { velho.contentWindow.location.hash = pedido; } catch { velho.src = QUADROS[qual][0] + pedido; } }
   caixa.hidden = !qual; caixa.className = qual || "";
   for (const f of caixa.children) f.hidden = f.dataset.quadro !== qual;
 }
@@ -419,7 +430,9 @@ function desenhar() {
     <div class="fim"><button class="sair" data-sair>Sair</button></div></aside>
     <main>${tela}</main></div>`;
   if (noFin) quadroFinanceiro(r.id ? decodeURIComponent(r.id) : null);
-  mostrarQuadro(quadro);
+  const ficha = r.t === "prospect" && /^[0-9a-f-]{36}$/i.test(r.id || "") ? r.id : "";
+  mostrarQuadro(quadro, ficha);
+  if (ficha) history.replaceState(null, "", "#/prospect");   // a ficha abre uma vez só, não a cada redesenho
   const marcada = $(".abas [aria-current=page]");   // no celular as abas rolam de lado: a atual fica à vista
   if (marcada) marcada.parentElement.scrollLeft = marcada.offsetLeft - marcada.parentElement.offsetLeft - 40;
   menuAVista();

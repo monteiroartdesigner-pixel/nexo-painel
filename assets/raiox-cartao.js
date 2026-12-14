@@ -1,7 +1,7 @@
 /* Raio-x curto (Ricardo, 12/12/2026): uma tela de celular (1080 x 1920) com a nota do Google, o que dá para melhorar e o
    que já está bom. O robô grava em dados.raiox (cada ponto com o link de onde viu); aqui a imagem é desenhada no navegador
    para o Ricardo baixar, copiar ou compartilhar no WhatsApp. Nada é enviado sozinho. Só o administrador da NEXO, na empresa da casa:
-   a imagem leva o nome e o WhatsApp do Ricardo. Usa os globais do painel: esc, ic, urlSegura, hrefSeguro, toast, abrirModal, $, $$, S. */
+   a imagem leva o nome e o WhatsApp do Ricardo. Usa os globais do painel: esc, ic, urlSegura, hrefSeguro, sb, SUPABASE_URL, SUPABASE_KEY, rpc, msgErro, recarregarFicha, toast, abrirModal, $, $$, S. */
 (function () {
   const W = 1080, H = 1920, M = 80, LARG = W - 2 * M;
   const COR = { marinho: "#0B1537", azul: "#1D46C4", tinta: "#0E1A3C", suave: "#4A5679", prata: "#C9D2EA",
@@ -193,10 +193,71 @@
       ${r.melhorar.map(p => item("Melhorar", p)).join("")}${r.bom.map(p => item("Bom", p)).join("")}</ul>`;
   }
 
+  // "Montar raio-x" (14/12/2026): o robô na nuvem não abre o Google Maps nem o Instagram, então o raio-x é montado aqui,
+  // com a mesma busca no Google que o raio-x da Central usa (função nexo360-raiox-auto, só administrador).
+  // As frases são fixas e só saem do que a busca viu: nada inventado. Cada ponto leva o link de onde foi visto.
+  const notaNum = v => { const n = Number(String(v ?? "").replace(",", ".")); return Number.isFinite(n) && n > 0 ? n : 0; };
+  window.rxMontarDoGoogle = function (e, res) {
+    if (res?.google?.estado !== "achou") return { erro: "Não achei a empresa no Google. Confira o nome e a cidade da ficha." };
+    const m = res.marcas || {}, n = notaNum(res.nota), q = parseInt(res.avaliacoes, 10) || 0;
+    const mapa = urlSegura(res.google.mapa) || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${e.nome} ${e.cidade || ""}`)}`;
+    const site = urlSegura(res.siteVisto?.url || res.site) || mapa;
+    const busca = `https://www.google.com/search?q=${encodeURIComponent(`${e.nome} ${e.cidade || ""} instagram`)}`;
+    const nf = n.toFixed(1).replace(".", ",");
+    const melhorar = [], bom = [];
+    if (n && n < 4) melhorar.push({ t: `Nota ${nf} no Google`, d: "Quem compara escolhe outra empresa", onde: mapa });
+    else if (q < 20) melhorar.push({ t: q ? `Só ${q} avaliações no Google` : "Nenhuma avaliação no Google", d: "Quem compara escolhe quem tem mais", onde: mapa });
+    if (m.s_tem === "falta") melhorar.push(res.siteVisto?.estado === "so_rede"
+      ? { t: "O site do Google leva para rede social", d: "Quem procura não acha uma página própria", onde: site }
+      : { t: "Sem site no Google", d: "Quem procura não tem onde ver mais", onde: mapa });
+    if (m.g_dados === "falta") melhorar.push({ t: "Endereço, horário ou telefone faltando", d: "O cliente fica em dúvida se vai abrir", onde: mapa });
+    if (m.g_fotos === "falta") melhorar.push({ t: "Poucas fotos no perfil do Google", d: "Quem não conhece não vê como é o lugar", onde: mapa });
+    if (m.r_perfil !== "tem" && !e.instagram) melhorar.push({ t: "Instagram não aparece no Google", d: "Quem procura pelo nome não acha o perfil", onde: busca });
+    if (n >= 4.5 && q >= 5) bom.push({ t: `Nota ${nf} no Google`, onde: mapa });
+    if (q >= 50) bom.push({ t: `${numero(q)} avaliações no Google`, onde: mapa });
+    if (m.g_dados === "tem") bom.push({ t: "Endereço, horário e telefone no Google", onde: mapa });
+    if (m.s_tem === "tem") bom.push({ t: "Site próprio no ar", onde: site });
+    if (m.g_fotos === "tem") bom.push({ t: "Perfil do Google com fotos", onde: mapa });
+    if (m.r_perfil === "tem" || e.instagram) bom.push({ t: "Tem Instagram da empresa", onde: e.instagram ? `https://www.instagram.com/${String(e.instagram).replace(/^@/, "")}/` : busca });
+    bom.push({ t: "A empresa aparece no Google", onde: mapa });
+    if (!melhorar.length) return { erro: "No Google está tudo em dia. Confira o Instagram à mão antes de montar o raio-x." };
+    const google = n && q ? { nota: n, avaliacoes: q, frase: n >= 4.5 ? "Seus clientes aprovam" : n >= 4 ? "Boa nota, dá para crescer" : "Dá para subir essa nota", onde: mapa } : null;
+    return { raiox: { google, melhorar: melhorar.slice(0, 3), bom: bom.slice(0, 2), em: new Date().toISOString().slice(0, 10) } };
+  };
+  async function montar(e, b) {
+    const sessao = (await sb.auth.getSession()).data.session;
+    if (!sessao) { toast("Entre de novo no painel.", true); return; }
+    b.textContent = "Procurando no Google…";
+    let res;
+    try {
+      const r = await fetch(`${SUPABASE_URL}/functions/v1/nexo360-raiox-auto`, { method: "POST",
+        headers: { Authorization: "Bearer " + sessao.access_token, apikey: SUPABASE_KEY, "Content-Type": "application/json" },
+        body: JSON.stringify({ nome: e.nome, cidade: [e.cidade, e.estado].filter(Boolean).join(" "), site: e.site || "", instagram: e.instagram || "" }) });
+      res = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(res.erro === "sem_acesso" ? "Só o administrador da NEXO pode montar o raio-x." : "A busca no Google não respondeu. Tente de novo em instantes.");
+    } catch (err) { toast(err.message || "A busca no Google não respondeu.", true); return; }
+    if (res.google?.estado === "sem_chave") { toast("A busca no Google está sem chave configurada.", true); return; }
+    const feito = rxMontarDoGoogle(e, res);
+    if (feito.erro) { toast(feito.erro, true); return; }
+    try {
+      await rpc("nexo_prospect_salvar_raiox", { p_empresa: e.id, p_raiox: feito.raiox });
+      toast("Raio-x montado. Confira e envie.");
+      await recarregarFicha(e.id);
+    } catch (err) {
+      // sem a função do banco ainda: mostra o raio-x mesmo assim, só não guarda
+      toast("Raio-x montado, mas não foi guardado: " + msgErro(err), true);
+      await ver({ ...e, dados: { ...(e.dados || {}), raiox: feito.raiox } }, feito.raiox);
+    }
+  }
+
   // Bloco na ficha do lead
   window.rxCartao = function (e) {
-    const r = S.master && S.casa ? raioxDe(e) : null;
-    if (!r) return "";
+    if (!(S.master && S.casa)) return "";
+    const r = raioxDe(e);
+    if (!r) return `<section class="card" data-rx-cartao style="padding:14px 16px;display:grid;gap:8px">
+      <div><b>Raio-x para abrir a conversa</b><div class="peq muted">Ainda não tem. O painel procura a empresa no Google (nota, avaliações, site, fotos e horário) e monta a imagem de uma tela de celular. Nada é enviado sozinho.</div></div>
+      <div class="row"><button class="btn sm pri" data-rxc-montar>Montar raio-x</button></div>
+    </section>`;
     return `<section class="card" data-rx-cartao style="padding:14px 16px;display:grid;gap:8px">
       <div><b>Raio-x para abrir a conversa</b><div class="peq muted">Uma tela de celular com o que está bom e o que dá para melhorar. Confira as fontes e envie você mesmo: nada vai sozinho.</div></div>
       <div class="row">${botoes(true, e)}</div>
@@ -226,6 +287,8 @@
   window.rxCartaoLigar = function (d, e) {
     const r = S.master && S.casa ? raioxDe(e) : null, bloco = $("[data-rx-cartao]", d);
     if (r && bloco) ligar(bloco, e, r);
+    const bm = $("[data-rxc-montar]", d);
+    if (bm) bm.onclick = async () => { bm.disabled = true; try { await montar(e, bm); } finally { if (bm.isConnected) { bm.disabled = false; bm.textContent = "Montar raio-x"; } } };
   };
   window.rxCartaoDesenhar = desenhar; // para o teste automático
 })();
