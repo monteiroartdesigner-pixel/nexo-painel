@@ -24,6 +24,7 @@ const OBRIG_NOME = Object.fromEntries(OBRIG.map(([k, n]) => [k, n]));
 const OBRIG_CAMPOS = ["razao_social", "cnpj", "endereco", "telefone", "email"];   // campos do Cadastro marcados como obrigatórios
 const IMP_PASSOS = [["cadastro", "Cadastro"], ["contrato", "Contrato"], ["acessos", "Acessos"], ["arquivos", "Arquivos"], ["diagnostico", "Diagnóstico"],
   ["questionario", "Questionário"], ["estrategia", "Estratégia"], ["checklist", "Checklist"]];
+Object.assign(ERROS_IMP, { inicie_a_implantacao: ERROS_IMP.inicie_a_implantacao || "Inicie a implantação deste cliente primeiro." });
 const IMP_PASSO_FN = { cadastro: "abaCadastro", contrato: "abaContratoImp", acessos: "abaAcessos", arquivos: "abaArquivos", diagnostico: "abaDiagnostico",
   questionario: "abaQuestionario", estrategia: "abaEstrategia", checklist: "abaChecklist" };
 const ehPasso = a => a in IMP_PASSO_FN;
@@ -53,7 +54,7 @@ function abaImplantacao(c) {
   IMP_SEM_FAIXA = true;
   let corpo;
   try { corpo = window[IMP_PASSO_FN[ABA]](c); } finally { IMP_SEM_FAIXA = false; }
-  return `${impFaixa(c, i)}${i ? painelObrig(c) : ""}${nav}<div class="passo">${corpo}</div>`;
+  return `${impFaixa(c, i)}${i ? painelObrig(c) + painelFicha(c) : ""}${nav}<div class="passo">${corpo}</div>`;
 }
 // Rótulo dos campos obrigatórios no Cadastro (o que ainda falta fica em vermelho).
 function marcaObrig(c, k) {
@@ -61,3 +62,42 @@ function marcaObrig(c, k) {
   const f = faltamDe(c.id) || [], falta = f.includes(k) || ((k === "telefone" || k === "email") && f.includes("contato_comercial"));
   return ` <span class="obrig${falta ? " falta" : ""}">${k === "telefone" || k === "email" ? "obrigatório: telefone ou e-mail" : "obrigatório"}</span>`;
 }
+
+/* Link para o cliente preencher (ficha.html, 16/12/2026). O que ele salva já entra no Cadastro, Responsáveis, Acessos e Arquivos. */
+const linkFicha = f => f?.token ? new URL("ficha.html", location.href).href + "#" + f.token : "";
+function zapFicha(c, f) {
+  const l = IMP[c.id]?.contatos || [], quem = l.find(x => x.papeis?.includes("proprietario") && x.whatsapp) || l.find(x => x.whatsapp);
+  const numero = quem?.whatsapp || c.whatsapp;
+  if (!numero) return "";
+  const nome = (quem?.nome || c.contato || "").split(" ")[0];
+  const texto = `Oi${nome ? ", " + nome : ""}! Para começarmos a implantação da ${c.nome}, preciso de alguns dados da empresa: CNPJ, endereço, quem aprova os posts, as contas (sem senha) e o logotipo. Dá para preencher pelo celular e salvar aos poucos: ${linkFicha(f)}`;
+  return `https://wa.me/${numero}?text=${encodeURIComponent(texto)}`;
+}
+function painelFicha(c) {
+  const f = IMP[c.id]?.ficha;
+  if (!f) return `<section class="folha ficha-link"><div class="topo"><div><h2>Link para o cliente preencher</h2>
+    <p class="peq">O cliente preenche pelo celular, sem senha: dados da empresa, responsáveis, contas (sem senha) e logotipo. O que ele salva já entra aqui na ficha.</p></div>
+    <button class="btn pri" data-ficha-criar="${esc(c.id)}">Criar o link</button></div></section>`;
+  const zap = zapFicha(c, f);
+  const estado = f.status === "enviada" ? selo(`Cliente terminou em ${quando(f.enviado_em)}`, "ok") : f.salvo_em ? selo(`Cliente salvou em ${quando(f.salvo_em)}`, "azul") : selo("Esperando o cliente", "warn");
+  return `<section class="folha ficha-link"><div class="topo"><div><h2>Link para o cliente preencher</h2><div class="fila selos">${estado}</div></div></div>
+    <label>Link<input readonly value="${esc(linkFicha(f))}" data-ficha-link></label>
+    <div class="fila"><button class="btn pri" data-ficha-copiar>Copiar o link</button>${zap ? `<a class="btn" target="_blank" rel="noopener" href="${esc(zap)}">Mandar no WhatsApp</a>` : ""}
+      <button class="leve" data-ficha-novo="${esc(c.id)}">Trocar o link</button>${f.status === "enviada" ? `<button class="leve" data-ficha-reabrir="${esc(c.id)}">Reabrir para o cliente</button>` : ""}</div>
+    <p class="peq">O WhatsApp abre com a mensagem pronta; quem envia é você. O que o cliente salva entra na hora: Cadastro, Responsáveis, Acessos (como pendentes) e Arquivos.</p></section>`;
+}
+document.addEventListener("click", async ev => {
+  const q = s => ev.target.closest(s);
+  let el;
+  const faz = async (el, fn, ok) => { el.disabled = true; try { await fn(); await impDepois(rota().id, ok); } catch (e) { avisar(msgImp(e), true); el.disabled = false; } };
+  if ((el = q("[data-ficha-criar]"))) return faz(el, () => rpc("nexo360_ficha_link", { p_cliente: el.dataset.fichaCriar }), "Link criado. Copie ou mande no WhatsApp.");
+  if ((el = q("[data-ficha-novo]"))) {
+    if (!confirm("Trocar o link? O antigo para de funcionar. O que o cliente já preencheu continua.")) return;
+    return faz(el, () => rpc("nexo360_ficha_link", { p_cliente: el.dataset.fichaNovo, p_novo: true }), "Link novo criado. O antigo parou de funcionar.");
+  }
+  if ((el = q("[data-ficha-reabrir]"))) return faz(el, () => rpc("nexo360_ficha_link", { p_cliente: el.dataset.fichaReabrir, p_reabrir: true }), "Reaberto. O cliente pode mexer de novo pelo mesmo link.");
+  if (q("[data-ficha-copiar]")) {
+    try { await navigator.clipboard.writeText($("[data-ficha-link]").value); avisar("Link copiado. Cole na conversa com o cliente."); }
+    catch { $("[data-ficha-link]").select(); avisar("Copie o link selecionado com Ctrl+C.", true); }
+  }
+});

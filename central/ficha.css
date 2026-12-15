@@ -1,0 +1,24 @@
+/* Link de preenchimento da implantação (cliente). Usa aprovar.css e questionario.css. */
+:root{--warn:#F0C267;--warn-f:#33260A}
+.dois{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+.dois .largo{grid-column:1/-1}
+@media (max-width:560px){.dois{grid-template-columns:1fr}}
+.ob{color:var(--bad);font-weight:800}
+small.inline{display:inline;margin-left:6px;font-weight:500;font-size:13px;color:var(--suave)}
+.pergunta select{display:block;width:100%;min-height:46px;margin:5px 0 0;border:1px solid var(--borda);border-radius:10px;padding:10px 12px;background:var(--folha);color:var(--texto);font:inherit}
+.pergunta label{display:block}
+.peq{font-size:14px;color:var(--suave);margin:0 0 12px}
+.faltando{margin-top:16px;padding:12px 14px;border:1px solid var(--warn);border-radius:var(--r);background:var(--warn-f);color:var(--warn);line-height:1.5}
+.faltando b{color:#fff}
+.faltando.ok{border-color:var(--ok);background:var(--ok-f);color:var(--ok)}
+fieldset.linha{border:0;margin:0;padding:0;min-width:0}
+.pessoa{border-top:1px solid var(--linha)!important;padding-top:12px!important;margin-top:4px}
+.pessoa legend{font-weight:800;font-size:14px;color:var(--suave);padding:0}
+.papeis{display:flex;flex-wrap:wrap;gap:8px 16px;margin:0 0 14px}
+.marca{display:inline-flex;align-items:center;gap:8px;min-height:40px;font-weight:600}
+.marca input{width:20px;height:20px;accent-color:var(--royal-forte)}
+ul.ja{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:6px}
+ul.ja li{padding:9px 12px;border-radius:10px;background:rgb(255 255 255/.04);border:1px solid var(--linha);overflow-wrap:anywhere}
+ul.ja li::before{content:"✓ ";color:var(--ok);font-weight:800}
+.leve{background:none;border:1px dashed var(--borda);color:var(--azul);border-radius:10px;min-height:44px;padding:8px 14px;font:inherit;font-weight:700;cursor:pointer;margin:2px 0 14px}
+.recebido{color:var(--ok);font-weight:650;margin:0 0 10px}
