@@ -167,6 +167,7 @@ function abaCadastro(c) {
   const linha = ([k, r, a = "", d]) => `<label>${r}${typeof marcaObrig === "function" ? marcaObrig(c, k) : ""}<input name="${k}" value="${esc(cad[k])}" ${a.includes("type=") ? a : 'type="text" ' + a}>${dica(d)}</label>`;
   const area = ([k, r, d]) => `<label>${r}<textarea name="${k}" maxlength="2000" rows="2">${esc(cad[k])}</textarea>${dica(d)}</label>`;
   return `${impFaixa(c, i)}
+  ${typeof caixaProspect === "function" ? caixaProspect(c) : ""}
   <form data-form="imp-cadastro"><div class="duas"><div class="folha"><h2>Dados da empresa</h2>
     ${campo("Nome fantasia", "nome", c.nome, 'type="text" required maxlength="120"')}
     <div class="par">${linha(CAD_EMPRESA[0])}${linha(CAD_EMPRESA[1])}${linha(CAD_EMPRESA[2])}${campo("Segmento", "ramo", c.ramo, 'type="text" maxlength="80"')}${linha(CAD_EMPRESA[3])}${campo("Cidade", "cidade", c.cidade, 'type="text" maxlength="80"')}${linha(CAD_EMPRESA[5])}${linha(CAD_EMPRESA[6])}</div>
@@ -196,6 +197,7 @@ function abaContratoImp(c) {
   let venceCalc = "";
   if (c.inicio && !k.vencimento) { const d = new Date(c.inicio + "T12:00:00Z"); d.setUTCMonth(d.getUTCMonth() + prazo); venceCalc = d.toISOString().slice(0, 10); }
   return `${impFaixa(c, i)}${base}
+  ${i && typeof caixaFinContrato === "function" ? caixaFinContrato(c) : ""}
   ${i ? `<section class="folha"><div class="topo"><div><h2>Contrato do Nexo 360</h2><p class="peq">Rascunho montado com os serviços, valores e prazos desta ficha. Confira com um advogado antes de assinar.</p></div><a class="btn pri" href="#/contrato/${esc(c.id)}">Gerar o contrato</a></div></section>` : ""}
   ${i ? `<form class="folha" data-form="imp-contrato"><h2>Datas e condições</h2>
     <div class="par">${campo("Início do atendimento", "inicio_atendimento", k.inicio_atendimento, 'type="date"')}${campo("Prazo (meses)", "prazo_meses", k.prazo_meses, 'type="number" min="1" max="999" inputmode="numeric" placeholder="12"')}

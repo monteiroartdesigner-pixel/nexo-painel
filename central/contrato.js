@@ -22,7 +22,9 @@ const ou = (v, t) => v ? esc(v) : preencher(t);
 const dataContrato = d => d ? new Date(d + "T12:00:00Z").toLocaleDateString("pt-BR", { timeZone: "UTC" }) : "";
 const porExtenso = n => ({ 1: "um", 2: "dois", 3: "três", 4: "quatro", 5: "cinco", 6: "seis", 7: "sete", 8: "oito", 9: "nove", 10: "dez", 11: "onze", 12: "doze", 18: "dezoito", 24: "vinte e quatro" }[n] || "");
 
+let CONTRATO_MEXIDO = false;   // você já corrigiu o texto na tela: o financeiro chegando depois não redesenha por cima
 function vContratoDoc(id) {
+  CONTRATO_MEXIDO = false;
   const c = achar(id);
   if (!c) return `<h1>Cliente não encontrado</h1><p><a href="#/clientes">Voltar para Clientes</a></p>`;
   if (!IMP[id]) { impCarregar(id).then(() => { if (rota().t === "contrato" && rota().id === id) desenhar(); }); return `<p class="carregando">Montando o contrato…</p>`; }
@@ -33,12 +35,12 @@ function vContratoDoc(id) {
   let fim = k.vencimento;
   if (!fim && c.inicio) { const d = new Date(c.inicio + "T12:00:00Z"); d.setUTCMonth(d.getUTCMonth() + prazo); d.setUTCDate(d.getUTCDate() - 1); fim = d.toISOString().slice(0, 10); }
   const serv = SERVICOS.filter(([s]) => c.servicos?.includes(s)), fora = SERVICOS.filter(([s]) => !c.servicos?.includes(s));
-  const temAnuncio = c.servicos?.includes("anuncios");
+  const temAnuncio = c.servicos?.includes("anuncios"), mensal = c.mensal_centavos ?? (typeof finDe === "function" ? finDe(id)?.mensalidade_centavos || null : null);
   const N = NEXO_EMPRESA;
   let n = 0;
   const cl = (titulo, corpo) => `<section><h2>Cláusula ${++n}ª · ${titulo}</h2>${corpo}</section>`;
   const faltas = [!cad.razao_social && "razão social do cliente", !cad.cnpj && "CNPJ do cliente", !cad.endereco && "endereço do cliente", !c.inicio && "início do contrato",
-    c.mensal_centavos == null && "mensalidade", !serv.length && "serviços contratados", (!N.razao || !N.cnpj) && "dados da NEXO"].filter(Boolean);
+    mensal == null && "mensalidade", !serv.length && "serviços contratados", (!N.razao || !N.cnpj) && "dados da NEXO"].filter(Boolean);
   return `<div class="contrato-barra sem-imprimir"><a href="#/cliente/${esc(id)}">← ${esc(c.nome)}</a>
     <div class="fila"><button class="btn pri" data-imprimir>Imprimir ou salvar em PDF</button></div></div>
   <div class="contrato-aviso sem-imprimir"><b>Rascunho para revisão.</b> Montado com os dados da ficha. Não é documento jurídico validado: confira com um advogado antes de assinar.
@@ -58,7 +60,7 @@ function vContratoDoc(id) {
       <li><b>Acompanhamento (dia 181 até o fim do contrato):</b> manutenção, ajuste pelo relatório mensal e reunião de resultados.</li></ol>`)}
     ${cl("Do prazo", `<p>Este contrato tem prazo de ${prazo} (${porExtenso(prazo) || preencher("por extenso")}) meses, com início em ${ou(dataContrato(c.inicio), "data de início")} e término em ${ou(dataContrato(fim), "data de término")}${k.inicio_atendimento ? `, e o atendimento começa em ${esc(dataContrato(k.inicio_atendimento))}` : ""}.</p>
       <p>Ao fim do prazo, o contrato pode ser renovado por novo acordo escrito entre as partes.</p>`)}
-    ${cl("Do valor e do pagamento", `<p>Pelos serviços, a CONTRATANTE pagará à CONTRATADA a mensalidade de ${c.mensal_centavos != null ? `<b>${reais(c.mensal_centavos)}</b>` : preencher("valor da mensalidade")}.</p>
+    ${cl("Do valor e do pagamento", `<p>Pelos serviços, a CONTRATANTE pagará à CONTRATADA a mensalidade de ${mensal != null ? `<b>${reais(mensal)}</b>` : preencher("valor da mensalidade")}.</p>
       <p>Condições de pagamento: ${ou(k.condicoes_pagamento, "forma, vencimento e meio de pagamento")}.</p>
       <p>O atraso no pagamento sujeita a CONTRATANTE a multa de ${preencher("2%")} e juros de ${preencher("1% ao mês")} sobre o valor em atraso. Atraso superior a ${preencher("30 dias")} permite à CONTRATADA suspender os serviços até a regularização.</p>
       ${temAnuncio ? `<p>A verba dos anúncios é paga pela CONTRATANTE diretamente ao Google e à Meta, no valor que ela aprovar, e não integra a mensalidade.</p>` : ""}`)}
@@ -86,3 +88,4 @@ function vContratoDoc(id) {
   </article>`;
 }
 document.addEventListener("click", ev => { if (ev.target.closest("[data-imprimir]")) window.print(); });
+document.addEventListener("input", ev => { if (ev.target.closest?.(".contrato-doc")) CONTRATO_MEXIDO = true; });

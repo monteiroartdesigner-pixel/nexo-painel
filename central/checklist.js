@@ -97,10 +97,7 @@ function abaEstrategia(c) {
   const { implantacao: i } = IMP[c.id];
   if (!i) return impFaixa(c, i);
   const s = i.estrategia || {}, st = s.status || "rascunho";
-  const posts = D.semPosts ? null : (D.posts || []).filter(p => p.cliente_id === c.id);
-  const conta = st => posts.filter(p => st.includes(p.status)).length;
-  const mkt = posts == null ? `<p class="peq">O Marketing ainda não está ligado.</p>`
-    : `<p class="peq">${posts.length ? `${conta(["ideia"])} a fazer · ${conta(["aprovar", "ajustar"])} esperando aprovação · ${conta(["aprovado"])} aprovados · ${conta(["publicado"])} publicados` : "Nenhum post ainda."}</p>`;
+  const mkt = typeof postsDaEstrategia === "function" ? postsDaEstrategia(c) : "";
   return `${impFaixa(c, i)}
   <section class="folha"><div class="topo"><div><h2>Estratégia</h2><div class="fila selos">${selo(EST_ST[st][0], EST_ST[st][1])}</div>
     ${s.aprovou ? `<p class="peq">Aprovada${s.aprovada_em ? " em " + quando(s.aprovada_em) : ""}: ${esc(s.aprovou)}${s.aprovada_por ? " · registrado por " + esc(s.aprovada_por) : ""}</p>` : ""}</div>
@@ -111,8 +108,8 @@ function abaEstrategia(c) {
       <label class="est-aprovou" ${st === "aprovada" && !s.aprovou ? "" : "hidden"}>Quem aprovou e como<input name="aprovou" maxlength="200" placeholder="Ex.: Maria (dona), por WhatsApp"></label></div>
       <p class="peq">Aprovar a estratégia não publica nada, não liga campanha e não manda mensagem.</p>
       <div class="fila"><button class="btn pri">Salvar a estratégia</button></div></form></section>
-  <section class="folha"><div class="topo"><div><h2>Calendário editorial</h2><p class="peq">Os posts deste cliente ficam no Marketing da Central. Não existe um segundo calendário.</p>${mkt}</div>
-    <button class="btn" data-aba="marketing">Abrir o Marketing deste cliente</button></div></section>`;
+  <section class="folha"><div class="topo"><div><h2>Calendário editorial</h2><p class="peq">Os posts deste cliente ficam no Marketing da Central. Não existe um segundo calendário.</p></div>
+    <button class="btn" data-aba="marketing">Abrir o Marketing deste cliente</button></div>${mkt}</section>`;
 }
 
 /* ---------------------------------------------------------------- Hoje */

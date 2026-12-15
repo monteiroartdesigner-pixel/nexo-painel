@@ -46,6 +46,9 @@ function finChegou() {
   const r = rota(), nav = $("aside nav"), aba = $("#fin-aba"), c = aba && achar(r.id);
   if (nav) { nav.innerHTML = menu(r); menuAVista(); }
   if (c) aba.outerHTML = abaFinanceiro(c);
+  const fc = $("#fin-contrato"), cc = fc && achar(fc.dataset.cliente);
+  if (cc && typeof caixaFinContrato === "function") fc.outerHTML = caixaFinContrato(cc);
+  if (r.t === "contrato" && $(".contrato-doc") && typeof CONTRATO_MEXIDO !== "undefined" && !CONTRATO_MEXIDO) desenhar();   // a mensalidade do financeiro entra no contrato
   const faixa = $("#fin-faixa-nivel"); if (faixa) faixa.textContent = faixaDoNivel($("#janela [data-fin-nivel]")?.value);
   if (r.t !== "hoje" || $("#janela").open) return;
   const aberto = $("details.resto")?.open;
@@ -61,7 +64,7 @@ function finSugestoes(c) {
   if (p?.situacao === "approved" && p.nexo360 && ["raiox", "conversa", "proposta"].includes(c.situacao)) l.push({ tipo: "ativar", t: "A proposta foi aprovada no financeiro.", botao: "Marcar como cliente ativo" });
   else if (p?.situacao === "sent" && ["raiox", "conversa"].includes(c.situacao)) l.push({ tipo: "enviada", t: "A proposta foi enviada pelo financeiro.", botao: "Mover para Proposta enviada" });
   if (f.mensalidade_centavos > 0 && f.mensalidade_centavos !== (c.mensal_centavos || 0))
-    l.push({ tipo: "mensal", t: `No financeiro, a mensalidade ativa é ${reais(f.mensalidade_centavos)}${c.mensal_centavos ? `; aqui está ${reais(c.mensal_centavos)}` : ""}.`, botao: "Usar a do financeiro" });
+    l.push({ tipo: "mensal", t: c.mensal_centavos ? `No financeiro a mensalidade ativa é ${reais(f.mensalidade_centavos)}; nesta ficha está ${reais(c.mensal_centavos)}.` : `A mensalidade desta ficha está vazia; no financeiro é ${reais(f.mensalidade_centavos)}.`, botao: `Usar ${reais(f.mensalidade_centavos)} nesta ficha` });
   return l;
 }
 const botaoSugestao = (c, s, classe = "btn pri") => `<button class="${classe}" data-fin-aplicar="${s.tipo}" data-id="${esc(c.id)}">${s.botao}</button>`;
