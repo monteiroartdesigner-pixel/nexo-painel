@@ -34,9 +34,34 @@ const PAPEIS = [["proprietario", "Dono ou sócio"], ["aprova", "Aprova os posts"
 const PLAT = { google_perfil: "Perfil da empresa no Google", instagram: "Instagram", facebook: "Página do Facebook", meta_business: "Meta Business (anúncios)",
   site: "Painel do site", dominio: "Domínio (registro.br etc.)", hospedagem: "Hospedagem", whatsapp_business: "WhatsApp Business", google_ads: "Google Ads",
   google_analytics: "Google Analytics", search_console: "Google Search Console", email: "E-mail", tiktok: "TikTok", youtube: "YouTube", linkedin: "LinkedIn", outro: "Outro" };
+// Contas principais, com o guia de como liberar o acesso SEM senha. [chave, nome, rótulo do campo, passos, aviso final]
+const CONTAS = [
+  ["google_perfil", "Perfil da empresa no Google", "E-mail da conta Google que cuida do perfil", [
+    "Entre na conta Google (Gmail) que cuida da empresa.",
+    "Pesquise o nome da empresa no Google. Se essa conta for a dona, aparece o painel \"Seu perfil da empresa\".",
+    "Toque nos três pontinhos (⋮), depois em \"Configurações do perfil\" e em \"Pessoas e acesso\".",
+    "Toque em \"Adicionar\", escreva o e-mail que a NEXO passar, escolha \"Administrador\" e toque em \"Convidar\"."],
+    "Se o painel não aparece, a empresa ainda não tem dono no Google ou é outra conta. Marque \"Não sei\" que a NEXO resolve com você."],
+  ["instagram", "Instagram", "@ do Instagram", [
+    "O Instagram precisa ser conta profissional. No app: Perfil, menu (☰), \"Tipo de conta e ferramentas\".",
+    "O acesso é liberado pelo Meta Business Suite (business.facebook.com), com o Facebook que administra a página da empresa.",
+    "Em \"Configurações\", \"Pessoas\", toque em \"Adicionar pessoas\", escreva o e-mail que a NEXO passar e libere o Instagram e a página."],
+    "Se o Instagram não está ligado a uma página do Facebook, ou ninguém lembra quem criou, marque \"Não sei\"."],
+  ["facebook", "Página do Facebook", "Nome ou link da página", [
+    "Entre no Facebook que administra a página da empresa.",
+    "Abra business.facebook.com (Meta Business Suite), \"Configurações\", \"Pessoas\".",
+    "Toque em \"Adicionar pessoas\", escreva o e-mail que a NEXO passar e libere a página."], ""],
+  ["site", "Site", "Endereço do site", ["Escreva o endereço e, se souber, quem fez ou onde foi feito (Wix, WordPress, outra agência).",
+    "A NEXO pede o acesso de editor a quem cuida dele."], ""],
+  ["dominio", "Domínio (o endereço do site)", "Onde foi registrado", ["Se souber, escreva onde o domínio foi registrado: registro.br, GoDaddy, Hostinger…",
+    "A NEXO combina o acesso com você."], ""],
+  ["whatsapp_business", "WhatsApp da empresa", "Número com DDD", ["Escreva o número do WhatsApp da empresa. Não precisa liberar nada agora."], ""],
+];
+const RESP = [["tem", "Tem"], ["nao_tem", "Não tem"], ["nao_sei", "Não sei"]];
+const LOGO_TIPOS = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", svg: "image/svg+xml", pdf: "application/pdf", ai: "application/postscript", eps: "application/postscript" };
 const FALTA = { razao_social: "Razão social", cnpj: "CNPJ", endereco: "Endereço completo", contato_comercial: "Telefone ou e-mail comercial",
-  aprova: "Quem aprova os posts, com WhatsApp", acesso: "Pelo menos uma conta (Google, Instagram…)", logotipo: "Link do logotipo" };
-const ERROS = { whatsapp_invalido: "Um WhatsApp está incompleto. Use DDD e número.", email_invalido: "Um e-mail está incompleto.", link_invalido: "O link do logotipo precisa começar com https://",
+  aprova: "Quem aprova os posts, com WhatsApp", acesso: "As contas da empresa (ou marcar que não tem)", logotipo: "O logotipo" };
+const ERROS = { whatsapp_invalido: "Um WhatsApp está incompleto. Use DDD e número.", email_invalido: "Um e-mail está incompleto.", link_invalido: "O link do logotipo precisa começar com https://", arquivo_nao_chegou: "Um arquivo do logotipo não chegou. Escolha de novo e salve.",
   nome_invalido: "Escreva o nome da pessoa.", texto_longo: "Um campo ficou longo demais.", dados_invalidos: "Algo no formulário veio errado. Recarregue a página e tente de novo." };
 
 const obrig = o => o === true ? ' <span class="ob" aria-hidden="true">*</span>' : o === "um" ? ' <span class="ob" aria-hidden="true">*</span><small class="inline">telefone ou e-mail</small>' : "";
@@ -52,6 +77,14 @@ function linhaPessoa(n) {
 function linhaAcesso() {
   return `<div class="linha acesso dois"><div class="pergunta"><label>Conta<select name="plataforma"><option value="">Escolha</option>${Object.entries(PLAT).map(([k, r]) => `<option value="${k}">${esc(r)}</option>`).join("")}</select></label></div>
     <div class="pergunta"><label>Usuário ou e-mail de login<input name="usuario" maxlength="160" autocomplete="off" placeholder="Ex.: @suaempresa"></label></div></div>`;
+}
+function cartaoConta([k, nome, rotulo, passos, aviso]) {
+  const r = D.contas?.[k] || (D.acessos.some(a => a.plataforma === k) ? "tem" : ""), ja = D.acessos.filter(a => a.plataforma === k);
+  return `<div class="conta" data-conta="${k}"><div class="conta-topo"><b>${esc(nome)}</b>
+    <div class="resp" role="radiogroup" aria-label="${esc(nome)}">${RESP.map(([v, t]) => `<label><input type="radio" name="conta-${k}" value="${v}" ${r === v ? "checked" : ""}>${t}</label>`).join("")}</div></div>
+    ${ja.length ? `<p class="recebido">Já informado: ${ja.map(a => esc(a.usuario || "sim")).join(", ")}</p>` : ""}
+    <div class="se-tem"${r === "tem" ? "" : " hidden"}><div class="pergunta"><label>${esc(rotulo)}<input name="usuario-${k}" maxlength="160" autocomplete="off"></label></div>
+      <details class="guia"><summary>Como liberar o acesso (sem senha)</summary><ol>${passos.map(p => `<li>${esc(p)}</li>`).join("")}</ol>${aviso ? `<p>${esc(aviso)}</p>` : ""}<p class="peq">Os nomes dos botões podem mudar um pouco. Se travar, marque "Não sei" que a NEXO ajuda.</p></details></div></div>`;
 }
 function desenhar() {
   const cad = D.cadastro || {}, falta = D.faltam || [];
@@ -74,12 +107,17 @@ function desenhar() {
       ${ja(D.contatos, x => `<li><b>${esc(x.nome)}</b>${x.cargo ? ` · ${esc(x.cargo)}` : ""}${x.papeis?.length ? ` · ${esc(rotPapeis(x.papeis))}` : ""}${x.whatsapp ? "" : " · sem WhatsApp"}</li>`)}
       <div id="pessoas">${linhaPessoa(D.contatos.length + 1)}</div><button type="button" class="leve" data-mais-pessoa>+ Incluir outra pessoa</button></fieldset>
     <fieldset class="bloco"><h2>3. Contas da empresa</h2>
-      <p class="peq">Onde a empresa já tem conta e qual é o usuário <span class="ob">*</span>. <b>Não mande senha.</b> A NEXO pede o acesso pela própria plataforma, por convite.</p>
-      ${ja(D.acessos, a => `<li><b>${esc(PLAT[a.plataforma] || a.plataforma)}</b>${a.usuario ? ` · ${esc(a.usuario)}` : ""}</li>`)}
+      <p class="peq">Para cada conta, diga se a empresa tem <span class="ob">*</span>. <b>Não mande senha.</b> A NEXO pede o acesso por convite; o guia de cada conta mostra como liberar.</p>
+      ${CONTAS.map(cartaoConta).join("")}
+      <h3 class="outras">Outras contas</h3>
+      ${ja(D.acessos.filter(a => !CONTAS.some(c => c[0] === a.plataforma)), a => `<li><b>${esc(PLAT[a.plataforma] || a.plataforma)}</b>${a.usuario ? ` · ${esc(a.usuario)}` : ""}</li>`)}
       <div id="acessos">${linhaAcesso()}</div><button type="button" class="leve" data-mais-acesso>+ Incluir outra conta</button></fieldset>
     <fieldset class="bloco"><h2>4. Logotipo</h2>
-      ${D.logotipo ? `<p class="recebido">Logotipo recebido. Se quiser mandar outra versão, cole o link abaixo.</p>` : `<p class="peq">Coloque o logotipo numa pasta do Google Drive, libere para "qualquer pessoa com o link" e cole o link aqui <span class="ob">*</span>.</p>`}
-      <div class="pergunta"><label for="e-logo">Link do logotipo<input id="e-logo" name="logotipo" type="url" maxlength="600" placeholder="https://drive.google.com/…"></label></div></fieldset>
+      ${D.logotipo ? `<p class="recebido">Logotipo recebido.</p>${ja(D.logos || [], n => `<li>${esc(n)}</li>`)}<p class="peq">Se tiver outras versões, pode mandar mais.</p>`
+        : `<p class="peq">Mande o arquivo que você tiver: imagem, SVG, PDF ou o arquivo do designer (AI, EPS) <span class="ob">*</span>. Se não tiver o arquivo, mande uma foto bem nítida.</p>`}
+      <div class="pergunta"><label for="e-logo-arq">Arquivos do logotipo<small>Até 10 arquivos de 25 MB. Sobem quando você toca em Salvar.</small>
+        <input id="e-logo-arq" type="file" multiple accept=".png,.jpg,.jpeg,.webp,.svg,.pdf,.ai,.eps,image/*,application/pdf"></label></div>
+      <div class="pergunta"><label for="e-logo">Ou o link do Google Drive<small>Libere para "qualquer pessoa com o link".</small><input id="e-logo" name="logotipo" type="url" maxlength="600" placeholder="https://drive.google.com/…"></label></div></fieldset>
     <div class="acoes"><button type="button" class="btn" data-salvar>Salvar</button><button class="btn pri">Terminei</button></div>
     <p class="salvo" id="salvo" role="status"></p></form>`;
 }
@@ -88,7 +126,15 @@ function coletar() {
   const contatos = $$("#pessoas .pessoa").map(f => ({ nome: $("[name=nome]", f).value.trim(), cargo: $("[name=cargo]", f).value.trim(), whatsapp: $("[name=whatsapp]", f).value.trim(),
     email: $("[name=email]", f).value.trim(), papeis: $$("[name=papeis]:checked", f).map(c => c.value) })).filter(c => c.nome || c.whatsapp || c.email);
   const acessos = $$("#acessos .acesso").map(l => ({ plataforma: $("[name=plataforma]", l).value, usuario: $("[name=usuario]", l).value.trim() })).filter(a => a.plataforma);
-  return { cadastro, contatos, acessos, logotipo: $("#e-logo").value.trim() };
+  const contas = {};
+  for (const [k] of CONTAS) {
+    const v = $(`[name="conta-${k}"]:checked`)?.value;
+    if (!v) continue;
+    contas[k] = v;
+    const u = ($(`[name="usuario-${k}"]`)?.value || "").trim();
+    if (v === "tem" && u) acessos.push({ plataforma: k, usuario: u });
+  }
+  return { cadastro, contatos, acessos, contas, logotipo: $("#e-logo").value.trim() };
 }
 function conferir(d) {
   for (const c of d.contatos) {
@@ -100,6 +146,14 @@ function conferir(d) {
   if (d.cadastro.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.cadastro.email)) return "O e-mail comercial está incompleto.";
   if (d.cadastro.cnpj && d.cadastro.cnpj.replace(/\D/g, "").length !== 14) return "O CNPJ tem 14 números.";
   if (d.logotipo && !/^https:\/\/\S+$/i.test(d.logotipo)) return "O link do logotipo precisa começar com https://";
+  for (const [k, nome] of CONTAS)
+    if (d.contas[k] === "tem" && !D.acessos.some(a => a.plataforma === k) && !d.acessos.some(a => a.plataforma === k)) return `Escreva o ${CONTAS.find(c => c[0] === k)[2].toLowerCase()} (${nome}) ou marque "Não sei".`;
+  const arqs = [...($("#e-logo-arq")?.files || [])];
+  if (arqs.length > 10) return "Mande até 10 arquivos de logotipo por vez.";
+  for (const a of arqs) {
+    if (!LOGO_TIPOS[a.name.split(".").pop().toLowerCase()]) return `O arquivo ${a.name} não é aceito. Use imagem, SVG, PDF, AI ou EPS.`;
+    if (a.size > 25 * 1024 * 1024) return `O arquivo ${a.name} passa de 25 MB. Use o link do Google Drive.`;
+  }
   if (/senha|password/i.test(JSON.stringify(d.acessos))) return "Não escreva senha no campo de usuário. A NEXO pede o acesso por convite.";
   return "";
 }
@@ -117,6 +171,18 @@ async function gravar(concluir, botao) {
   const d = coletar(), erro = conferir(d);
   if (erro) return avisar(erro, true);
   botao.disabled = true;
+  const arqs = [...($("#e-logo-arq")?.files || [])];
+  if (arqs.length) {
+    d.arquivos = [];
+    $("#salvo").textContent = "Enviando o logotipo…";
+    for (const a of arqs) {
+      const ext = a.name.split(".").pop().toLowerCase(), nome = a.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w.-]+/g, "-").slice(-80);
+      const caminho = `${D.pasta}/${Date.now()}-${nome}`;
+      const { error } = await sb.storage.from("clientes360").upload(caminho, a, { contentType: LOGO_TIPOS[ext], upsert: false });
+      if (error) { botao.disabled = false; $("#salvo").textContent = ""; return avisar(`O arquivo ${a.name} não subiu. Confira a internet e tente de novo.`, true); }
+      d.arquivos.push({ caminho, nome: a.name.slice(0, 160), tipo: LOGO_TIPOS[ext] });
+    }
+  }
   try { await rpc("nexo360_ficha_salvar", { p_token: codigo(), p_dados: d, p_concluir: concluir }); }
   catch (e) {
     botao.disabled = false;
@@ -150,6 +216,10 @@ document.addEventListener("submit", ev => {
   gravar(true, ev.target.querySelector(".btn.pri"));
 });
 document.addEventListener("input", () => { mexeu = true; });
+document.addEventListener("change", ev => {
+  const r = ev.target.closest(".conta input[type=radio]");
+  if (r) r.closest(".conta").querySelector(".se-tem").hidden = r.value !== "tem";
+});
 window.addEventListener("beforeunload", ev => { if (mexeu) { ev.preventDefault(); ev.returnValue = ""; } });
 window.addEventListener("hashchange", carregar);
 carregar();

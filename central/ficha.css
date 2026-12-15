@@ -22,3 +22,16 @@ ul.ja li{padding:9px 12px;border-radius:10px;background:rgb(255 255 255/.04);bor
 ul.ja li::before{content:"✓ ";color:var(--ok);font-weight:800}
 .leve{background:none;border:1px dashed var(--borda);color:var(--azul);border-radius:10px;min-height:44px;padding:8px 14px;font:inherit;font-weight:700;cursor:pointer;margin:2px 0 14px}
 .recebido{color:var(--ok);font-weight:650;margin:0 0 10px}
+.conta{border:1px solid var(--linha);border-radius:10px;padding:12px 12px 2px;margin-bottom:10px;background:rgb(255 255 255/.02)}
+.conta-topo{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 14px;margin-bottom:10px}
+.resp{display:flex;gap:6px;flex-wrap:wrap}
+.resp label{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 12px;border:1px solid var(--borda);border-radius:999px;font-weight:650;cursor:pointer}
+.resp label:has(input:checked){border-color:var(--royal-forte);background:rgb(58 102 238/.18);color:#fff}
+.resp input{accent-color:var(--royal-forte)}
+.se-tem[hidden]{display:none}
+.guia{margin:0 0 12px;border-radius:10px;background:rgb(147 173 255/.06);padding:8px 12px}
+.guia summary{cursor:pointer;font-weight:700;color:var(--azul);min-height:32px;display:flex;align-items:center}
+.guia ol{margin:6px 0 8px;padding-left:20px;display:grid;gap:6px}
+.guia p{margin:6px 0}
+h3.outras{font-size:15px;margin:16px 0 8px;color:var(--suave)}
+input[type=file]{display:block;width:100%;margin-top:6px;padding:10px;border:1px dashed var(--borda);border-radius:10px;background:rgb(255 255 255/.03);color:var(--texto);font:inherit}

@@ -16,7 +16,7 @@ const OBRIG = [
   ["inicio", "Início do contrato", "contrato"],
   ["contrato", "Contrato assinado anexado", "contrato"],
   ["responsavel", "Responsável na NEXO", ""],
-  ["acesso", "Pelo menos um acesso cadastrado", "acessos"],
+  ["acesso", "Pelo menos um acesso (ou o cliente diz que não tem contas)", "acessos"],
   ["logotipo", "Logotipo nos arquivos", "arquivos"],
   ["estrategia", "Objetivo e público da estratégia", "estrategia"],
 ];
@@ -78,13 +78,16 @@ function painelFicha(c) {
   if (!f) return `<section class="folha ficha-link"><div class="topo"><div><h2>Link para o cliente preencher</h2>
     <p class="peq">O cliente preenche pelo celular, sem senha: dados da empresa, responsáveis, contas (sem senha) e logotipo. O que ele salva já entra aqui na ficha.</p></div>
     <button class="btn pri" data-ficha-criar="${esc(c.id)}">Criar o link</button></div></section>`;
-  const zap = zapFicha(c, f);
+  const zap = zapFicha(c, f), contas = IMP[c.id]?.implantacao?.cadastro?.contas || {};
+  const RESP_T = { tem: "tem", nao_tem: "não tem", nao_sei: "não sabe" }, nomes = typeof PLAT === "object" ? PLAT : {};
+  const resp = Object.entries(contas).map(([k, v]) => `${esc(nomes[k] || k)}: <b>${RESP_T[v] || v}</b>`).join(" · ");
   const estado = f.status === "enviada" ? selo(`Cliente terminou em ${quando(f.enviado_em)}`, "ok") : f.salvo_em ? selo(`Cliente salvou em ${quando(f.salvo_em)}`, "azul") : selo("Esperando o cliente", "warn");
   return `<section class="folha ficha-link"><div class="topo"><div><h2>Link para o cliente preencher</h2><div class="fila selos">${estado}</div></div></div>
     <label>Link<input readonly value="${esc(linkFicha(f))}" data-ficha-link></label>
     <div class="fila"><button class="btn pri" data-ficha-copiar>Copiar o link</button>${zap ? `<a class="btn" target="_blank" rel="noopener" href="${esc(zap)}">Mandar no WhatsApp</a>` : ""}
       <button class="leve" data-ficha-novo="${esc(c.id)}">Trocar o link</button>${f.status === "enviada" ? `<button class="leve" data-ficha-reabrir="${esc(c.id)}">Reabrir para o cliente</button>` : ""}</div>
-    <p class="peq">O WhatsApp abre com a mensagem pronta; quem envia é você. O que o cliente salva entra na hora: Cadastro, Responsáveis, Acessos (como pendentes) e Arquivos.</p></section>`;
+    ${resp ? `<p class="contas-cliente">Contas, segundo o cliente: ${resp}</p>` : ""}
+    <p class="peq">O WhatsApp abre com a mensagem pronta; quem envia é você. O que o cliente salva entra na hora: Cadastro, Responsáveis, Acessos (como pendentes) e Arquivos (logotipo).</p></section>`;
 }
 document.addEventListener("click", async ev => {
   const q = s => ev.target.closest(s);

@@ -36,6 +36,7 @@ class Banco7(ob.Banco6):
         self.f_contatos = []
         self.f_acessos = []
         self.f_logo = False
+        self.f_contas = {}
 
     def faltam_cliente(self):
         f = []
@@ -71,13 +72,15 @@ class Banco7(ob.Banco6):
             return 200, {"empresa": "Oficina Teste", "status": f["status"], "cadastro": self.f_cad,
                          "contatos": [{"nome": c["nome"], "cargo": c.get("cargo"), "papeis": c["papeis"], "whatsapp": bool(c["whatsapp"])} for c in self.f_contatos],
                          "acessos": [{"plataforma": x["plataforma"], "usuario": x["usuario"]} for x in self.f_acessos],
-                         "logotipo": self.f_logo, "faltam": self.faltam_cliente()}
+                         "logotipo": self.f_logo, "logos": ["logo.png"] if self.f_logo else [], "contas": self.f_contas,
+                         "pasta": f"{A}/cliente-{TOKEN}", "faltam": self.faltam_cliente()}
         if nome == "nexo360_ficha_salvar":
             d = a["p_dados"]
             self.f_cad.update({k: v for k, v in d.get("cadastro", {}).items() if v})
             self.f_contatos += [c for c in d.get("contatos", []) if c["nome"]]
             self.f_acessos += d.get("acessos", [])
-            self.f_logo = self.f_logo or bool(d.get("logotipo"))
+            self.f_logo = self.f_logo or bool(d.get("logotipo")) or bool(d.get("arquivos"))
+            self.f_contas.update(d.get("contas", {}))
             self.ficha[A]["salvo_em"] = "2026-12-16T13:00:00Z"
             if a["p_concluir"]:
                 f = self.faltam_cliente()
@@ -106,7 +109,7 @@ class Ficha(unittest.TestCase):
         self.assertEqual(sorted(re.findall(r"(\w+): \"", js[js.index("const FALTA = "):js.index("const ERROS")])), sorted(DO_CLIENTE))
         self.assertTrue(set(DO_CLIENTE) <= set(ob.CHAVES))
         plats_sql = re.findall(r"'(\w+)'", re.search(r"plats constant text\[\] := array\[(.*?)\];", sql, re.S).group(1))
-        self.assertEqual(sorted(re.findall(r"(\w+): \"", js[js.index("const PLAT = "):js.index("const FALTA")])), sorted(plats_sql))
+        self.assertEqual(sorted(re.findall(r"(\w+): \"", js[js.index("const PLAT = "):js.index("const CONTAS")])), sorted(plats_sql))
         anon = re.search(r"grant execute on function ([^;]*?) to anon, authenticated;", sql, re.S).group(1)
         self.assertEqual(sorted(re.findall(r"public\.(\w+)\(", anon)), ["nexo360_ficha", "nexo360_ficha_salvar"])
         self.assertNotRegex(sql.lower(), r"\bsenha\b\s+text")
@@ -169,6 +172,74 @@ class Ficha(unittest.TestCase):
         pg = p.abrir("/central/ficha.html#" + "ef" * 32, 1200)
         pg.wait_for_selector(".aviso-tela")
         self.assertIn("não vale mais", pg.inner_text(".aviso-tela"))
+
+
+class Ficha2(unittest.TestCase):
+    pagina = Ficha.pagina
+    ficha = ti.Implantacao.ficha
+
+    @unittest.skipUnless(SQL7.with_name("20261216140000_nexo360_ficha_upload_contas.sql").exists(), "migração no repositório do robô")
+    def test_upload_so_na_pasta_do_link(self):
+        sql = SQL7.with_name("20261216140000_nexo360_ficha_upload_contas.sql").read_text(encoding="utf-8")
+        self.assertIn("for insert to anon", sql)
+        self.assertNotRegex(sql, r"for (select|delete|update) to anon")
+        self.assertIn("'^cliente-[0-9a-f]{64}$'", sql)
+        self.assertIn("f.status = 'aberta'", sql)
+        js = (ti.APP / "ficha.js").read_text(encoding="utf-8")
+        self.assertEqual(sorted(re.findall(r'^  \["(\w+)", "', js[js.index("const CONTAS = "):js.index("const RESP")], re.M)),
+                         sorted(["google_perfil", "instagram", "facebook", "site", "dominio", "whatsapp_business"]))
+
+    def test_cliente_sobe_a_logo_e_responde_as_contas(self):
+        b = Banco7()
+        b.ficha[A] = {"token": TOKEN, "status": "aberta", "salvo_em": None, "enviado_em": None}
+        p = self.pagina(b, 390)
+        pg = p.abrir("/central/ficha.html#" + TOKEN, 1200)
+        pg.wait_for_selector("form#f")
+        conta = '[data-conta="google_perfil"]'
+        self.assertTrue(pg.is_hidden(conta + " .se-tem"))
+        pg.check(conta + ' input[value="tem"]')
+        self.assertTrue(pg.is_visible(conta + " details.guia"))
+        pg.click(conta + " details.guia summary")
+        self.assertIn("Pessoas e acesso", pg.inner_text(conta + " details.guia"))
+        pg.click("[data-salvar]")
+        pg.wait_for_selector("text=ou marque")
+        pg.fill('[name="usuario-google_perfil"]', "contato@oficinateste.com.br")
+        pg.check('[data-conta="instagram"] input[value="nao_tem"]')
+        pg.set_input_files("#e-logo-arq", files=[{"name": "logo final.png", "mimeType": "image/png", "buffer": b"\x89PNG\r\n"}])
+        pg.click("[data-salvar]")
+        pg.wait_for_selector("text=Já chegou na NEXO")
+        self.assertTrue(any(f"{A}/cliente-{TOKEN}/" in u for u in b.uploads), b.uploads)
+        d = b.args("nexo360_ficha_salvar")[-1]["p_dados"]
+        self.assertEqual(d["contas"], {"google_perfil": "tem", "instagram": "nao_tem"})
+        self.assertIn({"plataforma": "google_perfil", "usuario": "contato@oficinateste.com.br"}, d["acessos"])
+        self.assertTrue(d["arquivos"][0]["caminho"].startswith(f"{A}/cliente-{TOKEN}/"))
+        self.assertEqual(d["arquivos"][0]["tipo"], "image/png")
+        self.assertIn("Logotipo recebido", pg.inner_text("form#f"))
+        self.assertLessEqual(pg.evaluate("document.documentElement.scrollWidth"), 392)
+        self.assertEqual(p.erros, [])
+
+    def test_contrato_sai_da_ficha_sem_o_nome_do_nivel(self):
+        for largura in (1280, 390):
+            b = Banco7()
+            b.clientes[0].update(servicos=["google", "site", "prospect", "relatorio"], nivel="basico", mensal_centavos=49900, inicio="2026-12-20")
+            b.imp[A] = {"cliente_id": A, "status": "em_implantacao", "responsavel": "Ricardo", "atualizado_em": "2026-12-16T10:00:00Z",
+                        "cadastro": {"razao_social": "Oficina Teste Ltda", "cnpj": "12.345.678/0001-90", "endereco": "Rua A, 1, Toledo"},
+                        "contrato": {"prazo_meses": "12", "condicoes_pagamento": "Boleto todo dia 10"}}
+            p = self.pagina(b, largura)
+            pg = self.ficha(p, "contrato")
+            pg.click("text=Gerar o contrato")
+            pg.wait_for_selector(".contrato-doc")
+            t = pg.inner_text(".contrato-doc")
+            for x in ("Nexo 360", "Oficina Teste Ltda", "12.345.678/0001-90", "R$\xa0499,00", "Boleto todo dia 10", "20/12/2026", "19/12/2027", "Site de uma página", "LGPD"):
+                self.assertIn(x, t)
+            for x in ("Básico", "basico", "Avançado", "verba dos anúncios é paga"):
+                self.assertNotIn(x, t)
+            self.assertIn("Instagram", t.split("Não estão incluídos")[1].split(".")[0])
+            self.assertIn("Rascunho para revisão", pg.inner_text(".contrato-aviso"))
+            self.assertIn("dados da NEXO", pg.inner_text(".contrato-aviso"))
+            self.assertLessEqual(pg.evaluate("document.documentElement.scrollWidth"), largura + 2)
+            self.assertEqual(p.erros, [])
+            p.fechar()
 
 
 if __name__ == "__main__":

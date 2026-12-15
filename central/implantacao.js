@@ -196,6 +196,7 @@ function abaContratoImp(c) {
   let venceCalc = "";
   if (c.inicio && !k.vencimento) { const d = new Date(c.inicio + "T12:00:00Z"); d.setUTCMonth(d.getUTCMonth() + prazo); venceCalc = d.toISOString().slice(0, 10); }
   return `${impFaixa(c, i)}${base}
+  ${i ? `<section class="folha"><div class="topo"><div><h2>Contrato do Nexo 360</h2><p class="peq">Rascunho montado com os serviços, valores e prazos desta ficha. Confira com um advogado antes de assinar.</p></div><a class="btn pri" href="#/contrato/${esc(c.id)}">Gerar o contrato</a></div></section>` : ""}
   ${i ? `<form class="folha" data-form="imp-contrato"><h2>Datas e condições</h2>
     <div class="par">${campo("Início do atendimento", "inicio_atendimento", k.inicio_atendimento, 'type="date"')}${campo("Prazo (meses)", "prazo_meses", k.prazo_meses, 'type="number" min="1" max="999" inputmode="numeric" placeholder="12"')}
     <label>Vencimento<input name="vencimento" type="date" value="${esc(k.vencimento)}">${dica(venceCalc ? "Se ficar vazio: " + venceCalc.split("-").reverse().join("/") + ", pela data de contratação e o prazo." : "")}</label>
