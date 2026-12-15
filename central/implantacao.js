@@ -73,7 +73,7 @@ function impFaltas(i, c, contatos, documentos) {
   return f;
 }
 const IMP_BASICO = 5;
-const IMP_ABAS = ["cadastro", "contrato", "acessos", "arquivos", "diagnostico", "questionario", "historico"];
+const IMP_ABAS = ["cadastro", "contrato", "acessos", "arquivos", "diagnostico", "questionario", "estrategia", "checklist", "historico"];
 const impDe = id => (D.implantacoes || []).find(i => i.cliente_id === id);
 
 async function impRecarregarLista() {
@@ -102,13 +102,15 @@ function cartaoImp(i) {
   const c = achar(i.cliente_id);
   if (!c) return "";
   const falta = impFaltas(i, c), feito = IMP_BASICO - falta.length;
+  const ck = i.auto && typeof etapas === "function" ? etapas(i, i.auto) : null, pct = ck ? pctDe(ck) : Math.round(feito / IMP_BASICO * 100);
   return `<div class="cli imp"><div class="quem-e">${marcaDe(c)}<div><a class="nome" href="#/cliente/${esc(c.id)}" data-abrir-imp="${esc(c.id)}">${esc(c.nome)}</a><div class="peq">${esc([c.ramo, c.cidade].filter(Boolean).join(" · "))}</div></div></div>
     <div class="fila selos">${selo(IMP_ST[i.status][0], IMP_ST[i.status][1])}</div>
-    <div class="barra" role="img" aria-label="${feito} de ${IMP_BASICO} itens básicos prontos"><span style="width:${Math.round(feito / IMP_BASICO * 100)}%"></span></div>
-    <p class="peq">${feito} de ${IMP_BASICO} itens básicos · ${i.responsavel ? "Responsável: " + esc(i.responsavel) : '<span class="ruim">Sem responsável na NEXO</span>'}</p>
+    <div class="barra" role="img" aria-label="${ck ? pct + "% do checklist pronto" : feito + " de " + IMP_BASICO + " itens básicos prontos"}"><span style="width:${pct}%"></span></div>
+    <p class="peq">${ck ? `${pct}% do checklist (${ck.filter(e => e.feito).length} de ${ck.length})` : `${feito} de ${IMP_BASICO} itens básicos`} · ${i.responsavel ? "Responsável: " + esc(i.responsavel) : '<span class="ruim">Sem responsável na NEXO</span>'}</p>
     ${falta.length ? `<p class="peq">Falta: ${esc(falta.join(", "))}</p>` : `<p class="peq bom">Básico completo.</p>`}
     ${i.acessos_pendentes ? `<p class="peq">${i.acessos_pendentes} acesso${i.acessos_pendentes > 1 ? "s" : ""} esperando liberação</p>` : ""}
     ${i.questionario ? `<p class="peq">Questionário: ${i.questionario.status === "respondido" ? (i.questionario.revisado_em ? "respondido e lido" : '<span class="ruim">respondido, falta ler</span>') : "esperando o cliente"}</p>` : ""}
+    ${i.estrategia_status ? `<p class="peq">Estratégia: ${esc(EST_ST[i.estrategia_status]?.[0].toLowerCase() || i.estrategia_status)}</p>` : ""}
     ${i.a_validar ? `<p class="peq">${i.a_validar} informação${i.a_validar > 1 ? "ões" : ""} do diagnóstico a validar</p>` : ""}
     <p class="peq">Atualizado em ${quando(i.atualizado_em)}</p></div>`;
 }

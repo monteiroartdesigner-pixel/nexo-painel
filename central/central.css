@@ -374,3 +374,13 @@ dl.quest{margin:0}
 dl.quest dt{font-weight:700;color:var(--suave);font-size:14px;margin-top:12px}
 dl.quest dd{margin:3px 0 0;white-space:pre-line;overflow-wrap:anywhere}
 input[data-quest-link]{font-size:13px}
+
+/* Implantação, Fase 5 (15/12/2026): Checklist e Estratégia */
+.pct{font-family:var(--titulo,inherit);font-size:34px;font-weight:800;line-height:1;color:var(--azul)}
+.etapas li{align-items:flex-start}
+.etapas li>input[type=checkbox]{width:22px;height:22px;margin:3px 12px 0 0;flex:none;accent-color:var(--azul)}
+.etapas li.feita .texto b{color:var(--suave)}
+.etapas label{cursor:pointer}
+.etapas input:disabled+.texto label{cursor:default}
+.etapas li .texto{flex:1;min-width:200px}
+.est-aprovou[hidden]{display:none}

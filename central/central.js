@@ -113,7 +113,7 @@ function afazeres() {
   for (const c of vivos.filter(c => c.proxima_data && c.proxima_data <= h).sort((a, b) => a.proxima_data.localeCompare(b.proxima_data)))
     l.push({ t: `${c.proxima_acao || "Falar com o cliente"}: ${c.nome}`, s: c.proxima_data < h ? `Atrasado desde ${dataBR(c.proxima_data)}` : "Para hoje", ruim: c.proxima_data < h, c, id: c.id, feito: true, acao: c.situacao === "raiox" ? `<button class="btn" data-abrir-raiox="${esc(c.id)}">Fazer raio-x</button>` : "" });
   l.push(...finAfazeres(vivos));
-  l.push(...impAfazeres(), ...diagAfazeres());
+  l.push(...impAfazeres(), ...diagAfazeres(), ...checklistAfazeres());
   for (const p of D.posts) {
     const c = vivos.find(x => x.id === p.cliente_id);
     if (!c) continue;
@@ -236,8 +236,8 @@ function vCliente(id) {
   if (!c) return `<h1>Cliente não encontrado</h1><p><a href="#/clientes">Voltar para Clientes</a></p>`;
   return `<a href="#/clientes">← Clientes</a><div class="topo ficha"><div class="quem-e">${marcaDe(c)}<div><h1>${esc(c.nome)}</h1><p class="sub">${esc([c.ramo, c.cidade].filter(Boolean).join(" · "))} ${selo(SIT[c.situacao][0], SIT[c.situacao][1])}</p></div></div>
   <div class="fila">${c.whatsapp ? `<a class="btn pri" href="${esc(zapLink(c))}" target="_blank" rel="noopener">Abrir WhatsApp</a>` : ""}${botaoLigar(c, "btn")}<button class="btn perigo" data-excluir="${esc(c.id)}">Excluir</button></div></div>
-  <div class="abas" role="tablist">${[["resumo", "Resumo"], ["cadastro", "Cadastro"], ["contrato", "Contrato"], ["acessos", "Acessos"], ["arquivos", "Arquivos"], ["diagnostico", "Diagnóstico"], ["questionario", "Questionário"], ["raiox", "Raio-x"], ["marketing", "Marketing"], ["financeiro", "Financeiro"], ["historico", "Histórico"]].map(([k, n]) => `<button role="tab" aria-selected="${ABA === k}" data-aba="${k}">${n}</button>`).join("")}</div>
-  ${ABA === "cadastro" ? abaCadastro(c) : ABA === "historico" ? abaHistorico(c) : ABA === "contrato" ? abaContratoImp(c) : ABA === "acessos" ? abaAcessos(c) : ABA === "arquivos" ? abaArquivos(c) : ABA === "diagnostico" ? abaDiagnostico(c) : ABA === "questionario" ? abaQuestionario(c) : ABA === "financeiro" ? abaFinanceiro(c) : ABA === "marketing" ? abaMarketing(c) : ABA === "raiox" ? abaRaiox(c) : abaResumo(c)}`;
+  <div class="abas" role="tablist">${[["resumo", "Resumo"], ["cadastro", "Cadastro"], ["contrato", "Contrato"], ["acessos", "Acessos"], ["arquivos", "Arquivos"], ["diagnostico", "Diagnóstico"], ["questionario", "Questionário"], ["estrategia", "Estratégia"], ["checklist", "Checklist"], ["raiox", "Raio-x"], ["marketing", "Marketing"], ["financeiro", "Financeiro"], ["historico", "Histórico"]].map(([k, n]) => `<button role="tab" aria-selected="${ABA === k}" data-aba="${k}">${n}</button>`).join("")}</div>
+  ${ABA === "cadastro" ? abaCadastro(c) : ABA === "historico" ? abaHistorico(c) : ABA === "contrato" ? abaContratoImp(c) : ABA === "acessos" ? abaAcessos(c) : ABA === "arquivos" ? abaArquivos(c) : ABA === "diagnostico" ? abaDiagnostico(c) : ABA === "questionario" ? abaQuestionario(c) : ABA === "estrategia" ? abaEstrategia(c) : ABA === "checklist" ? abaChecklist(c) : ABA === "financeiro" ? abaFinanceiro(c) : ABA === "marketing" ? abaMarketing(c) : ABA === "raiox" ? abaRaiox(c) : abaResumo(c)}`;
 }
 
 /* ---------------------------------------------------------------- Marketing */
