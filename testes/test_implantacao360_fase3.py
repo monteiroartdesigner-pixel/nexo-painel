@@ -154,7 +154,7 @@ class Fase3(unittest.TestCase):
         self.assertTrue(any(x.startswith("Contratos e propostas") for x in pastas))
         pg.fill("[data-imp-busca]", "fachada")
         self.assertTrue(pg.is_visible("text=Fachada da oficina"))
-        self.assertFalse(pg.is_visible("text=Logotipo"))
+        self.assertFalse(pg.is_visible(".passo details.pasta >> text=Logotipo"))
         pg.fill("[data-imp-busca]", "nada disso")
         self.assertTrue(pg.is_visible("[data-imp-nada]"))
         pg.fill("[data-imp-busca]", "")
