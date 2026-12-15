@@ -354,3 +354,14 @@ dialog img.grande{display:block;max-width:100%;max-height:68vh;margin:0 auto 14p
 .papeis legend{font-weight:700;margin-bottom:4px}
 .imp-doc{border-top:1px solid var(--linha);margin-top:12px;padding-top:12px}
 .hist p{margin:6px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* Implantação, Fase 3 (15/12/2026): Acessos e Arquivos */
+.aviso-senha{border-left:3px solid var(--warn);font-size:14px;color:var(--suave)}
+.aviso-senha b{color:var(--texto)}
+.sugestoes{margin-top:12px;padding-top:12px;border-top:1px solid var(--linha)}
+.sugestoes .fila{flex-wrap:wrap;gap:6px}
+details.pasta{border-top:1px solid var(--linha);padding:4px 0}
+details.pasta summary{cursor:pointer;font-weight:700;padding:10px 0;list-style-position:inside}
+details.pasta summary:focus-visible{outline:2px solid var(--azul);outline-offset:2px;border-radius:4px}
+.quem.busca input{min-width:0;width:220px;max-width:100%}
+@media (max-width:560px){.quem.busca{width:100%}.quem.busca input{width:100%}}

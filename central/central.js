@@ -236,8 +236,8 @@ function vCliente(id) {
   if (!c) return `<h1>Cliente não encontrado</h1><p><a href="#/clientes">Voltar para Clientes</a></p>`;
   return `<a href="#/clientes">← Clientes</a><div class="topo ficha"><div class="quem-e">${marcaDe(c)}<div><h1>${esc(c.nome)}</h1><p class="sub">${esc([c.ramo, c.cidade].filter(Boolean).join(" · "))} ${selo(SIT[c.situacao][0], SIT[c.situacao][1])}</p></div></div>
   <div class="fila">${c.whatsapp ? `<a class="btn pri" href="${esc(zapLink(c))}" target="_blank" rel="noopener">Abrir WhatsApp</a>` : ""}${botaoLigar(c, "btn")}<button class="btn perigo" data-excluir="${esc(c.id)}">Excluir</button></div></div>
-  <div class="abas" role="tablist">${[["resumo", "Resumo"], ["cadastro", "Cadastro"], ["contrato", "Contrato"], ["raiox", "Raio-x"], ["marketing", "Marketing"], ["financeiro", "Financeiro"], ["historico", "Histórico"]].map(([k, n]) => `<button role="tab" aria-selected="${ABA === k}" data-aba="${k}">${n}</button>`).join("")}</div>
-  ${ABA === "cadastro" ? abaCadastro(c) : ABA === "historico" ? abaHistorico(c) : ABA === "contrato" ? abaContratoImp(c) : ABA === "financeiro" ? abaFinanceiro(c) : ABA === "marketing" ? abaMarketing(c) : ABA === "raiox" ? abaRaiox(c) : abaResumo(c)}`;
+  <div class="abas" role="tablist">${[["resumo", "Resumo"], ["cadastro", "Cadastro"], ["contrato", "Contrato"], ["acessos", "Acessos"], ["arquivos", "Arquivos"], ["raiox", "Raio-x"], ["marketing", "Marketing"], ["financeiro", "Financeiro"], ["historico", "Histórico"]].map(([k, n]) => `<button role="tab" aria-selected="${ABA === k}" data-aba="${k}">${n}</button>`).join("")}</div>
+  ${ABA === "cadastro" ? abaCadastro(c) : ABA === "historico" ? abaHistorico(c) : ABA === "contrato" ? abaContratoImp(c) : ABA === "acessos" ? abaAcessos(c) : ABA === "arquivos" ? abaArquivos(c) : ABA === "financeiro" ? abaFinanceiro(c) : ABA === "marketing" ? abaMarketing(c) : ABA === "raiox" ? abaRaiox(c) : abaResumo(c)}`;
 }
 
 /* ---------------------------------------------------------------- Marketing */
@@ -475,7 +475,7 @@ function desenhar() {
   if (r.t === "orcamento") orcamentoDoProspect(r.id);
   if (r.t === "entrar-financeiro") entrarNoFinanceiro();
   if (r.t === "cliente" && ABA === "raiox") montarRaiox(r.id);
-  if (r.t === "cliente" && ["cadastro", "contrato", "historico"].includes(ABA)) montarImplantacao(r.id);
+  if (r.t === "cliente" && IMP_ABAS.includes(ABA)) montarImplantacao(r.id);
   if (r.t === "implantacao" && !D.implantacoes && !D.semImplantacao) impRecarregarLista().then(() => { if (rota().t === "implantacao") desenhar(); });
 }
 async function salvar(id, dados, ok, botao) {

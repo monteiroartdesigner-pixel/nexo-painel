@@ -1,8 +1,10 @@
-/* Central Nexo 360 · Implantação de clientes (onboarding), Fase 2 (15/12/2026).
+/* Central Nexo 360 · Implantação de clientes (onboarding), Fases 2 e 3 (15/12/2026).
    Tudo pendura no cliente que já existe na Central (nexo.clientes360): não há outro cadastro de empresa.
    Tela "Implantação" (lista, o que falta, responsável) e, na ficha do cliente, as abas Cadastro, Contrato e Histórico.
    Banco: nexo360_implantacoes, nexo360_implantacao, nexo360_salvar_implantacao, nexo360_salvar_contato, nexo360_excluir_contato,
    nexo360_registrar_documento, nexo360_excluir_documento, nexo360_anotar e o bucket privado clientes360.
+   Fase 3: abas Acessos (nexo360_salvar_acesso, nexo360_excluir_acesso; guarda onde está o acesso, nunca a senha)
+   e Arquivos (pastas, busca, versões com nexo360_versoes, link do Drive).
    Senha de cliente não entra aqui. Concluir a implantação não publica nada nem manda mensagem. */
 "use strict";
 const IMP_ST = { novo: ["Novo cliente", "azul"], aguardando_info: ["Aguardando informações", "warn"], em_implantacao: ["Em implantação", "azul"],
@@ -10,13 +12,26 @@ const IMP_ST = { novo: ["Novo cliente", "azul"], aguardando_info: ["Aguardando i
   suspenso: ["Suspenso", "bad"], encerrado: ["Encerrado", ""] };
 const IMP_FIM = ["concluida", "em_atendimento", "suspenso", "encerrado"];
 const PAPEIS = [["proprietario", "Proprietário"], ["marketing", "Marketing"], ["aprova", "Aprova campanhas e posts"], ["financeiro", "Financeiro"]];
-const DOC_CAT = { contrato: "Contrato assinado", aditivo: "Aditivo", proposta: "Proposta comercial", documento: "Documento da empresa", outro: "Outro" };
+const DOC_CAT = { contrato: "Contrato assinado", aditivo: "Aditivo", proposta: "Proposta comercial", documento: "Documento da empresa",
+  marca: "Logotipo e marca", foto: "Foto", video: "Vídeo", material: "Material e apresentação", relatorio: "Relatório", outro: "Outro" };
+const DOC_CONTRATO = ["contrato", "aditivo", "proposta", "documento"];   // o que aparece na aba Contrato; a aba Arquivos mostra tudo
+const PASTAS = [["Contratos e propostas", ["contrato", "aditivo", "proposta"]], ["Documentos da empresa", ["documento"]], ["Logotipo e marca", ["marca"]],
+  ["Fotos", ["foto"]], ["Vídeos", ["video"]], ["Materiais e apresentações", ["material"]], ["Relatórios", ["relatorio"]], ["Outros", ["outro"]]];
+const PLAT = { instagram: "Instagram", facebook: "Página do Facebook", meta_business: "Meta Business (gerenciador de anúncios)", google_perfil: "Perfil da empresa no Google",
+  google_ads: "Google Ads", google_analytics: "Google Analytics", search_console: "Search Console", site: "Painel do site", hospedagem: "Hospedagem",
+  dominio: "Domínio", email: "E-mail", whatsapp_business: "WhatsApp Business", tiktok: "TikTok", youtube: "YouTube", linkedin: "LinkedIn", outro: "Outro" };
+const PLAT_BASE = ["instagram", "facebook", "meta_business", "google_perfil", "site", "dominio"];   // os que quase todo cliente tem
+const PERM = { convite_oficial: "Convite oficial da plataforma", administrador: "Administrador", editor: "Editor", anunciante: "Anunciante", leitura: "Só leitura", a_definir: "A definir" };
+const AC_ST = { pendente: ["Pendente", "warn"], solicitado: ["Solicitado ao cliente", "azul"], liberado: ["Liberado", "ok"], com_problema: ["Com problema", "bad"], revogado: ["Revogado", ""] };
+const AC_ABERTO = ["pendente", "solicitado", "com_problema"];
 const HIST = { cadastro: "Cadastro", contrato: "Contrato", documento: "Documento", contato: "Responsável do cliente", status: "Status",
   responsavel: "Responsável na NEXO", reuniao: "Reunião", decisao: "Decisão", aprovacao: "Aprovação", solicitacao: "Solicitação",
-  observacao: "Observação", atendimento: "Atendimento" };
+  observacao: "Observação", atendimento: "Atendimento", acesso: "Acesso" };
 const HIST_MAO = ["reuniao", "decisao", "aprovacao", "solicitacao", "observacao", "atendimento"];
 const DOC_TIPOS = ["application/pdf", "image/png", "image/jpeg", "image/webp", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.oasis.opendocument.text", "text/plain"];
+  "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.oasis.opendocument.text", "text/plain",
+  "image/gif", "application/vnd.ms-powerpoint", "application/vnd.openxmlformats-officedocument.presentationml.presentation", "video/mp4", "video/quicktime", "video/webm"];
+const DOC_ACEITA = ".pdf,.png,.jpg,.jpeg,.webp,.gif,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.txt,.mp4,.mov,.webm";
 const DOC_MAX = 25 * 1024 * 1024;
 // [campo, rótulo, atributos, dica]. Os campos nome, ramo e cidade são do cliente (os mesmos do funil): não se repetem aqui.
 const CAD_EMPRESA = [["razao_social", "Razão social", 'maxlength="160"'], ["cnpj", "CNPJ", 'inputmode="numeric" maxlength="20"', "Como está no cartão CNPJ."],
@@ -35,7 +50,10 @@ const ERROS_IMP = { status_invalido: "Esse status não existe.", campo_desconhec
   data_invalida: "Uma das datas está incompleta.", prazo_invalido: "O prazo é em meses, só números.", contato_nao_encontrado: "Esse responsável já tinha sido retirado.",
   telefone_invalido: "Esse telefone está incompleto. Use DDD e número.", email_invalido: "Esse e-mail não parece certo.", informe_o_titulo: "Dê um nome ao documento.",
   caminho_invalido: "O arquivo foi para a pasta errada. Tente de novo.", arquivo_nao_enviado: "O arquivo não chegou. Tente enviar de novo.",
-  documento_nao_encontrado: "Esse documento já tinha sido retirado.", tipo_invalido: "Escolha o tipo do registro.", escreva_o_registro: "Escreva o que aconteceu." };
+  documento_nao_encontrado: "Esse documento já tinha sido retirado.", tipo_invalido: "Escolha o tipo do registro.", escreva_o_registro: "Escreva o que aconteceu.",
+  nao_guarde_senha: "Parece que tem uma senha escrita. Senha não fica no NEXO: guarde no gerenciador de senhas e cole aqui só o link.",
+  acesso_nao_encontrado: "Esse acesso já tinha sido retirado.", plataforma_invalida: "Escolha a plataforma.", escolha_a_plataforma: "Escolha a plataforma.",
+  link_invalido: "O link do gerenciador precisa começar com https://" };
 const msgImp = e => { const m = String(e?.message || e); for (const k in ERROS_IMP) if (m.includes(k)) return ERROS_IMP[k]; return msgErro(e); };
 const quando = t => new Date(t).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 const tamanhoDe = b => b == null ? "" : b < 1024 * 1024 ? Math.max(1, Math.round(b / 1024)) + " KB" : (b / 1024 / 1024).toFixed(1).replace(".", ",") + " MB";
@@ -55,6 +73,7 @@ function impFaltas(i, c, contatos, documentos) {
   return f;
 }
 const IMP_BASICO = 5;
+const IMP_ABAS = ["cadastro", "contrato", "acessos", "arquivos", "historico"];
 const impDe = id => (D.implantacoes || []).find(i => i.cliente_id === id);
 
 async function impRecarregarLista() {
@@ -70,7 +89,7 @@ async function impCarregar(id, denovo) {
 // Chamado pelo desenhar(): as abas da implantação aparecem com "Carregando…" e se completam quando o banco responde.
 function montarImplantacao(id) {
   if (IMP[id]) return;
-  impCarregar(id).then(() => { const r = rota(); if (r.t === "cliente" && r.id === id && ["cadastro", "contrato", "historico"].includes(ABA)) desenhar(); });
+  impCarregar(id).then(() => { const r = rota(); if (r.t === "cliente" && r.id === id && IMP_ABAS.includes(ABA)) desenhar(); });
 }
 async function impDepois(id, ok) {
   await Promise.all([impCarregar(id, true), impRecarregarLista()]);
@@ -88,6 +107,7 @@ function cartaoImp(i) {
     <div class="barra" role="img" aria-label="${feito} de ${IMP_BASICO} itens básicos prontos"><span style="width:${Math.round(feito / IMP_BASICO * 100)}%"></span></div>
     <p class="peq">${feito} de ${IMP_BASICO} itens básicos · ${i.responsavel ? "Responsável: " + esc(i.responsavel) : '<span class="ruim">Sem responsável na NEXO</span>'}</p>
     ${falta.length ? `<p class="peq">Falta: ${esc(falta.join(", "))}</p>` : `<p class="peq bom">Básico completo.</p>`}
+    ${i.acessos_pendentes ? `<p class="peq">${i.acessos_pendentes} acesso${i.acessos_pendentes > 1 ? "s" : ""} esperando liberação</p>` : ""}
     <p class="peq">Atualizado em ${quando(i.atualizado_em)}</p></div>`;
 }
 function vImplantacao() {
@@ -162,7 +182,7 @@ function abaContratoImp(c) {
   const espera = impEsperar(c);
   const base = abaContrato(c).replace(/<button class="btn perigo" data-excluir="[^"]*">Excluir cliente<\/button>/, "");   // o Excluir já fica no topo da ficha
   if (espera) return base + espera;
-  const { implantacao: i, documentos } = IMP[c.id], k = i?.contrato || {};
+  const { implantacao: i } = IMP[c.id], k = i?.contrato || {}, documentos = IMP[c.id].documentos.filter(d => DOC_CONTRATO.includes(d.categoria));
   const prazo = Number(k.prazo_meses || 12);
   let venceCalc = "";
   if (c.inicio && !k.vencimento) { const d = new Date(c.inicio + "T12:00:00Z"); d.setUTCMonth(d.getUTCMonth() + prazo); venceCalc = d.toISOString().slice(0, 10); }
@@ -174,21 +194,89 @@ function abaContratoImp(c) {
     <label>Condições de pagamento<input name="condicoes_pagamento" value="${esc(k.condicoes_pagamento)}" maxlength="300" placeholder="Ex.: boleto todo dia 10">${dica("O valor e as faturas vêm do financeiro, na aba Financeiro. Aqui é só a combinação.")}</label>
     <label>Observações e condições especiais<textarea name="observacoes" maxlength="2000" rows="3">${esc(k.observacoes)}</textarea></label>
     <button class="btn pri">Salvar condições</button></form>` : ""}
-  <section class="folha"><h2>Documentos</h2><p class="peq">Contrato assinado, aditivos, propostas e documentos da empresa. Ficam numa pasta privada: só o administrador abre.</p>
+  <section class="folha"><div class="topo"><div><h2>Documentos</h2><p class="peq">Contrato assinado, aditivos, propostas e documentos da empresa. Ficam numa pasta privada: só o administrador abre.</p></div><button class="btn" data-aba="arquivos">Ver todos os arquivos</button></div>
     ${documentos.length ? `<ul class="fin-lista">${documentos.map(linhaDoc).join("")}</ul>` : `<p class="vazio">Nenhum documento ainda.</p>`}
-    <form data-form="imp-doc" data-cliente="${esc(c.id)}" class="imp-doc"><div class="par"><label>Tipo<select name="categoria">${Object.entries(DOC_CAT).map(([v, r]) => opc(v, r, "contrato")).join("")}</select></label>
-      ${campo("Nome do documento", "titulo", "", 'type="text" required maxlength="160" placeholder="Ex.: Contrato Nexo 360 assinado"')}</div>
-      <div class="par"><label>Arquivo<input type="file" name="arquivo" accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.xls,.xlsx,.odt,.txt">${dica("Até 25 MB. PDF, imagem, Word, Excel ou texto.")}</label>
+    ${formDoc(c, DOC_CONTRATO, "contrato")}</section>`;
+}
+function formDoc(c, cats, marcada) {
+  return `<form data-form="imp-doc" data-cliente="${esc(c.id)}" class="imp-doc"><div class="par"><label>${cats.length > 4 ? "Pasta" : "Tipo"}<select name="categoria">${cats.map(v => opc(v, DOC_CAT[v], marcada)).join("")}</select></label>
+      ${campo("Nome do arquivo", "titulo", "", `type="text" required maxlength="160" placeholder="${cats.length > 4 ? "Ex.: Logotipo em alta" : "Ex.: Contrato Nexo 360 assinado"}"`)}</div>
+      <div class="par"><label>Arquivo<input type="file" name="arquivo" accept="${DOC_ACEITA}">${dica("Até 25 MB. PDF, imagem, Word, Excel, PowerPoint, texto ou vídeo curto. Vídeo maior: use o link do Drive.")}</label>
       <label>Ou link do Google Drive<input type="url" name="link" maxlength="600" placeholder="https://drive.google.com/…">${dica("Use o link em vez de enviar de novo um arquivo que já está no Drive.")}</label></div>
-      <button class="btn pri">Anexar documento</button></form></section>`;
+      <button class="btn pri">Anexar</button></form>`;
 }
 function linhaDoc(d) {
   const id = esc(d.id);
-  return `<li><div class="texto"><b>${esc(d.titulo)}</b> <span class="peq">${d.versao > 1 ? "versão " + d.versao : ""}</span>
+  return `<li data-busca="${esc((d.titulo + " " + DOC_CAT[d.categoria]).toLowerCase())}"><div class="texto"><b>${esc(d.titulo)}</b> <span class="peq">${d.versao > 1 ? "versão " + d.versao : ""}</span>
     <div class="fila selos">${selo(DOC_CAT[d.categoria], d.categoria === "contrato" ? "ok" : "")}${d.link ? selo("Google Drive", "azul") : ""}</div>
     <div class="peq">Enviado por ${esc(d.enviado_por)} em ${quando(d.enviado_em)}${d.tamanho ? " · " + tamanhoDe(d.tamanho) : ""}</div></div>
-    <div class="fila"><button class="btn" data-imp-abrir-doc="${id}">Abrir</button>${d.caminho ? `<label class="leve arquivo">Nova versão<input type="file" data-imp-versao="${id}" accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.xls,.xlsx,.odt,.txt"></label>` : ""}<button class="leve" data-imp-tirar-doc="${id}">Retirar</button></div></li>`;
+    <div class="fila"><button class="btn" data-imp-abrir-doc="${id}">Abrir</button>${d.caminho ? `<label class="leve arquivo">Nova versão<input type="file" data-imp-versao="${id}" accept="${DOC_ACEITA}"></label>` : ""}${d.versao > 1 ? `<button class="leve" data-imp-versoes="${id}">Versões</button>` : ""}<button class="leve" data-imp-tirar-doc="${id}">Retirar</button></div></li>`;
 }
+/* Acessos: onde está cada acesso do cliente, quem tem e se já foi liberado. Senha NUNCA entra aqui. */
+function linhaAcesso(a) {
+  const id = esc(a.id), st = AC_ST[a.status] || [a.status, ""];
+  const ender = a.endereco ? (/^https:\/\/\S+$/i.test(a.endereco) ? `<a href="${esc(a.endereco)}" target="_blank" rel="noopener">${esc(a.endereco)}</a>` : esc(a.endereco)) : "";
+  const linhas = [ender, a.usuario ? "Usuário: " + esc(a.usuario) : "", a.responsavel ? "Quem tem: " + esc(a.responsavel) : "",
+    a.validado_em ? "Conferido em " + a.validado_em.split("-").reverse().join("/") : ""].filter(Boolean);
+  return `<li data-busca="${esc((PLAT[a.plataforma] + " " + (a.nome || "")).toLowerCase())}"><div class="texto"><b>${esc(a.nome || PLAT[a.plataforma])}</b>${a.nome ? ` <span class="peq">· ${esc(PLAT[a.plataforma])}</span>` : ""}
+    <div class="fila selos">${selo(st[0], st[1])}${selo(PERM[a.permissao] || a.permissao, a.permissao === "convite_oficial" ? "ok" : "")}</div>
+    ${linhas.length ? `<div class="peq">${linhas.join(" · ")}</div>` : ""}${a.observacao ? `<div class="peq">${esc(a.observacao)}</div>` : ""}</div>
+    <div class="fila">${a.cofre ? `<a class="btn" target="_blank" rel="noopener" href="${esc(a.cofre)}">Abrir no gerenciador</a>` : ""}<button class="btn" data-imp-acesso="${id}">Editar</button><button class="leve" data-imp-tirar-acesso="${id}">Retirar</button></div></li>`;
+}
+function abaAcessos(c) {
+  const espera = impEsperar(c);
+  if (espera) return espera;
+  const { implantacao: i, acessos = [] } = IMP[c.id];
+  const tem = new Set(acessos.map(a => a.plataforma)), faltam = PLAT_BASE.filter(p => !tem.has(p));
+  const abertos = acessos.filter(a => AC_ABERTO.includes(a.status)).length, liberados = acessos.filter(a => a.status === "liberado").length;
+  return `${impFaixa(c, i)}
+  <div class="aviso-senha folha"><b>Senha não fica no NEXO.</b> Prefira o convite oficial da plataforma (Meta e Google dão acesso sem passar senha). Se precisar de senha, ela fica no gerenciador de senhas e aqui vai só o link.</div>
+  <section class="folha"><div class="topo"><div><h2>Acessos <span class="conta">${acessos.length}</span></h2><p class="peq">${acessos.length ? `${liberados} liberado${liberados === 1 ? "" : "s"} · ${abertos} esperando` : "Instagram, Meta, Google, site, domínio, e-mail: onde fica cada um e quem tem."}</p></div>
+    <button class="btn" data-imp-acesso="" data-cliente="${esc(c.id)}">Incluir acesso</button></div>
+    ${acessos.length ? `<ul class="fin-lista">${acessos.map(linhaAcesso).join("")}</ul>` : `<p class="vazio">Nenhum acesso cadastrado ainda.</p>`}
+    ${faltam.length ? `<div class="sugestoes"><p class="peq">Costuma precisar, ainda não está na lista:</p><div class="fila">${faltam.map(p => `<button class="leve" data-imp-acesso="" data-cliente="${esc(c.id)}" data-plataforma="${p}">+ ${esc(PLAT[p])}</button>`).join("")}</div></div>` : ""}</section>`;
+}
+function impAcesso(cliente, id, plataforma) {
+  const a = id ? IMP[cliente]?.acessos?.find(k => k.id === id) : null;
+  janela(`<h2>${a ? "Editar acesso" : "Incluir acesso"}</h2><form data-form="imp-acesso" data-cliente="${esc(cliente)}" data-id="${esc(id || "")}">
+    <div class="par"><label>Plataforma<select name="plataforma" required>${Object.entries(PLAT).map(([k, v]) => opc(k, v, a?.plataforma || plataforma || "instagram")).join("")}</select></label>
+    ${campo("Nome (opcional)", "nome", a?.nome, 'type="text" maxlength="80" placeholder="Ex.: Instagram da loja"')}</div>
+    ${campo("Endereço ou perfil", "endereco", a?.endereco, 'type="text" maxlength="300" placeholder="https://… ou @perfil"')}
+    <div class="par">${campo("Usuário ou e-mail de entrada", "usuario", a?.usuario, 'type="text" maxlength="160" autocomplete="off"')}${campo("Quem tem o acesso", "responsavel", a?.responsavel, 'type="text" maxlength="120" placeholder="Ex.: o dono, a agência antiga"')}
+    <label>Permissão da NEXO<select name="permissao">${Object.entries(PERM).map(([k, v]) => opc(k, v, a?.permissao || "a_definir")).join("")}</select></label>
+    <label>Status<select name="status">${Object.entries(AC_ST).map(([k, v]) => opc(k, v[0], a?.status || "pendente")).join("")}</select></label>
+    ${campo("Conferido em", "validado_em", a?.validado_em, 'type="date"')}</div>
+    <label>Link no gerenciador de senhas<input name="cofre" type="url" maxlength="600" value="${esc(a?.cofre)}" placeholder="https://…">${dica("Só o link do item no gerenciador. Nunca a senha.")}</label>
+    <label>Observação<textarea name="observacao" maxlength="600" rows="2">${esc(a?.observacao)}</textarea>${dica("Ex.: pedir convite de administrador no Meta Business. Não escreva senha.")}</label>
+    <div class="fila"><button class="btn pri">Salvar</button><button type="button" class="btn" data-fechar>Cancelar</button></div></form>`);
+}
+/* Arquivos: tudo do cliente numa pasta privada, separado por pasta, com busca e versões. */
+function abaArquivos(c) {
+  const espera = impEsperar(c);
+  if (espera) return espera;
+  const { implantacao: i, documentos } = IMP[c.id];
+  const pastas = PASTAS.map(([nome, cats]) => [nome, documentos.filter(d => cats.includes(d.categoria))]);
+  return `${impFaixa(c, i)}
+  <section class="folha"><div class="topo"><div><h2>Arquivos <span class="conta">${documentos.length}</span></h2><p class="peq">Pasta privada do cliente: só o administrador abre. Arquivo que já está no Drive entra pelo link.</p></div>
+    ${documentos.length ? `<label class="quem busca"><span>Buscar</span><input type="search" data-imp-busca placeholder="Nome do arquivo" autocomplete="off"></label>` : ""}</div>
+    ${documentos.length ? pastas.map(([nome, l]) => `<details class="pasta" ${l.length ? "open" : ""}><summary>${esc(nome)} <span class="conta">${l.length}</span></summary>
+      ${l.length ? `<ul class="fin-lista">${l.map(linhaDoc).join("")}</ul>` : `<p class="vazio">Vazia.</p>`}</details>`).join("") + `<p class="vazio" data-imp-nada hidden>Nenhum arquivo com esse nome.</p>`
+      : `<p class="vazio">Nenhum arquivo ainda. Logotipo, fotos, vídeos, materiais e relatórios do cliente ficam aqui.</p>`}
+    <h3>Anexar</h3>${formDoc(c, Object.keys(DOC_CAT), "marca")}</section>`;
+}
+async function impVersoes(cliente, id) {
+  janela(`<h2>Versões</h2><p class="carregando">Carregando…</p>`);
+  try {
+    const l = await rpc("nexo360_versoes", { p_documento: id }) || [];
+    VERSOES = Object.fromEntries(l.map(v => [v.id, v]));
+    janela(`<h2>Versões de ${esc(l[0]?.titulo || "")}</h2><p class="peq">A mais nova primeiro. As antigas continuam guardadas.</p>
+      <ul class="fin-lista">${l.map(v => `<li><div class="texto"><b>Versão ${v.versao}</b>${v.id === id ? " " + selo("Atual", "ok") : ""}<div class="peq">Enviado por ${esc(v.enviado_por)} em ${quando(v.enviado_em)}${v.tamanho ? " · " + tamanhoDe(v.tamanho) : ""}</div></div>
+        <div class="fila"><button class="btn" data-imp-abrir-versao="${esc(v.id)}">Abrir</button></div></li>`).join("")}</ul>
+      <div class="fila"><button class="btn" data-fechar>Fechar</button></div>`);
+  } catch (e) { janela(`<h2>Versões</h2><p>${esc(msgImp(e))}</p><div class="fila"><button class="btn" data-fechar>Fechar</button></div>`); }
+}
+let VERSOES = {};
+
 function abaHistorico(c) {
   const espera = impEsperar(c);
   if (espera) return espera;
@@ -212,6 +300,7 @@ function impAfazeres() {
     if (!c || !daEmpresa(c.id) || IMP_FIM.includes(i.status)) continue;
     const falta = impFaltas(i, c);
     if (falta.length) l.push({ t: `Implantação: ${c.nome}`, s: "Falta: " + falta.join(", "), c, acao: `<button class="btn" data-abrir-imp="${esc(c.id)}">Abrir a implantação</button>` });
+    if (i.acessos_pendentes) l.push({ t: `Acessos: ${c.nome}`, s: `${i.acessos_pendentes} acesso${i.acessos_pendentes > 1 ? "s" : ""} esperando liberação`, c, acao: `<button class="btn" data-abrir-imp="${esc(c.id)}" data-imp-aba="acessos">Ver os acessos</button>` });
   }
   return l;
 }
@@ -227,7 +316,7 @@ async function impEnviar(cliente, arquivo) {
   return { caminho, tipo: arquivo.type, tamanho: arquivo.size };
 }
 async function impAbrirDoc(cliente, id) {
-  const d = IMP[cliente]?.documentos.find(x => x.id === id);
+  const d = IMP[cliente]?.documentos.find(x => x.id === id) || VERSOES[id];
   if (!d) return;
   if (d.link) return window.open(d.link, "_blank", "noopener");
   const aba = window.open("", "_blank");   // abre já no clique (senão o navegador bloqueia) e recebe o endereço depois
@@ -275,12 +364,13 @@ document.addEventListener("submit", async ev => {
       await rpc("nexo360_registrar_documento", { p_cliente: cliente, p_dados: { categoria: v.categoria, titulo: v.titulo, ...enviado } });
     }, "Documento anexado.", cliente);
   }
+  if (tipo === "imp-acesso") return tenta(() => rpc("nexo360_salvar_acesso", { p_id: f.dataset.id || null, p_cliente: f.dataset.cliente, p_dados: v }), "Acesso salvo.", f.dataset.cliente);
   if (tipo === "imp-anotar") return tenta(() => rpc("nexo360_anotar", { p_cliente: f.dataset.cliente, p_tipo: v.tipo, p_texto: v.texto }), "Registrado no histórico.", f.dataset.cliente);
 });
 document.addEventListener("click", async ev => {
   const q = s => ev.target.closest(s);
   let el;
-  if ((el = q("[data-abrir-imp]"))) { ev.preventDefault(); ABA = "cadastro"; return irPara("#/cliente/" + el.dataset.abrirImp); }
+  if ((el = q("[data-abrir-imp]"))) { ev.preventDefault(); ABA = el.dataset.impAba || "cadastro"; return irPara("#/cliente/" + el.dataset.abrirImp); }
   if (q("[data-imp-novo]")) return impNovo();
   if ((el = q("[data-imp-iniciar]"))) {
     el.disabled = true;
@@ -296,6 +386,14 @@ document.addEventListener("click", async ev => {
     return;
   }
   if ((el = q("[data-imp-abrir-doc]"))) return impAbrirDoc(rota().id, el.dataset.impAbrirDoc);
+  if ((el = q("[data-imp-abrir-versao]"))) return impAbrirDoc(rota().id, el.dataset.impAbrirVersao);
+  if ((el = q("[data-imp-versoes]"))) return impVersoes(rota().id, el.dataset.impVersoes);
+  if ((el = q("[data-imp-acesso]"))) return impAcesso(el.dataset.cliente || rota().id, el.dataset.impAcesso, el.dataset.plataforma);
+  if ((el = q("[data-imp-tirar-acesso]"))) {
+    if (!confirm("Retirar este acesso da lista? Fica registrado no histórico.")) return;
+    try { await rpc("nexo360_excluir_acesso", { p_id: el.dataset.impTirarAcesso }); await impDepois(rota().id, "Acesso retirado da lista."); } catch (e) { avisar(msgImp(e), true); }
+    return;
+  }
   if ((el = q("[data-imp-tirar-doc]"))) {
     if (!confirm("Retirar este documento da lista? O arquivo continua guardado e fica registrado no histórico.")) return;
     try { await rpc("nexo360_excluir_documento", { p_id: el.dataset.impTirarDoc }); await impDepois(rota().id, "Documento retirado da lista."); } catch (e) { avisar(msgImp(e), true); }
@@ -314,4 +412,16 @@ document.addEventListener("change", async ev => {
       await impDepois(cliente, "Nova versão anexada. A anterior continua guardada.");
     } catch (e) { avisar(msgImp(e), true); t.disabled = false; }
   }
+});
+document.addEventListener("input", ev => {
+  const t = ev.target;
+  if (!t.matches("[data-imp-busca]")) return;
+  const termo = t.value.trim().toLowerCase(), raiz = t.closest("section");
+  let algum = false;
+  raiz.querySelectorAll("details.pasta").forEach(p => {
+    let n = 0;
+    p.querySelectorAll("li[data-busca]").forEach(li => { const ok = !termo || li.dataset.busca.includes(termo); li.hidden = !ok; if (ok) n++; });
+    p.hidden = !!termo && !n; if (termo && n) p.open = true; if (n) algum = true;
+  });
+  const nada = raiz.querySelector("[data-imp-nada]"); if (nada) nada.hidden = !termo || algum;
 });
