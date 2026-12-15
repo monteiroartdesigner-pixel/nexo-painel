@@ -178,7 +178,7 @@ class Fase3(unittest.TestCase):
         pg.wait_for_selector("text=Equipe na frente da loja")
         self.assertEqual(b.args("nexo360_registrar_documento")[-1]["p_dados"]["categoria"], "foto")
         # a aba Contrato mostra só os documentos do contrato
-        pg.click('.abas [data-aba="contrato"]')
+        pg.click('.passos [data-aba="contrato"]')
         pg.wait_for_selector("text=Ver todos os arquivos")
         main = pg.inner_text("main")
         self.assertIn("Contrato assinado", main)

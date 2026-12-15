@@ -62,6 +62,7 @@ const dica = t => t ? `<small class="dica">${esc(t)}</small>` : "";
 
 // O básico que precisa estar pronto antes de o cliente ir para o atendimento. O checklist completo vem na Fase 5.
 function impFaltas(i, c, contatos, documentos) {
+  if (!contatos && Array.isArray(i?.faltam) && typeof OBRIG_NOME !== "undefined") return i.faltam.map(k => OBRIG_NOME[k] || k);   // os 12 obrigatórios, quando o banco já manda
   const cad = i?.cadastro || {}, f = [];
   const aprova = contatos ? contatos.some(x => x.papeis?.includes("aprova")) : i?.aprova > 0;
   const contrato = documentos ? documentos.some(d => d.categoria === "contrato") : i?.contratos > 0;
@@ -73,7 +74,7 @@ function impFaltas(i, c, contatos, documentos) {
   return f;
 }
 const IMP_BASICO = 5;
-const IMP_ABAS = ["cadastro", "contrato", "acessos", "arquivos", "diagnostico", "questionario", "estrategia", "checklist", "historico"];
+const IMP_ABAS = ["implantacao", "cadastro", "contrato", "acessos", "arquivos", "diagnostico", "questionario", "estrategia", "checklist", "historico"];
 const impDe = id => (D.implantacoes || []).find(i => i.cliente_id === id);
 
 async function impRecarregarLista() {
@@ -136,8 +137,12 @@ function impNovo() {
 
 /* ---------------------------------------------------------------- Abas da ficha */
 function impFaixa(c, i) {
+  if (typeof IMP_SEM_FAIXA !== "undefined" && IMP_SEM_FAIXA) return "";   // dentro da aba Implantação a faixa aparece uma vez, no topo
+  const trava = typeof faltamDe === "function" && faltamDe(c.id)?.length;
+  const op = (k, v) => trava && ["concluida", "em_atendimento"].includes(k) && i.status !== k
+    ? opc(k, v[0] + " (faltam obrigatórios)", i.status).replace("<option", "<option disabled") : opc(k, v[0], i.status);
   if (!i) return `<div class="folha imp-faixa"><div><h2>Implantação</h2><p class="peq">Este cliente ainda não está em implantação.</p></div><button class="btn pri" data-imp-iniciar="${esc(c.id)}">Iniciar implantação</button></div>`;
-  return `<form class="folha imp-faixa" data-form="imp-faixa"><label>Status da implantação<select name="status">${Object.entries(IMP_ST).map(([k, v]) => opc(k, v[0], i.status)).join("")}</select></label>
+  return `<form class="folha imp-faixa" data-form="imp-faixa"><label>Status da implantação<select name="status">${Object.entries(IMP_ST).map(([k, v]) => op(k, v)).join("")}</select></label>
     <label>Responsável na NEXO<input name="responsavel" value="${esc(i.responsavel)}" maxlength="80" placeholder="Quem cuida da conta"></label><button class="btn">Salvar</button>
     <p class="peq largo">Mudar o status não publica nada nem manda mensagem para o cliente.</p></form>`;
 }
@@ -159,7 +164,7 @@ function abaCadastro(c) {
   const espera = impEsperar(c);
   if (espera) return espera;
   const { implantacao: i, contatos } = IMP[c.id], cad = i?.cadastro || {};
-  const linha = ([k, r, a = "", d]) => `<label>${r}<input name="${k}" value="${esc(cad[k])}" ${a.includes("type=") ? a : 'type="text" ' + a}>${dica(d)}</label>`;
+  const linha = ([k, r, a = "", d]) => `<label>${r}${typeof marcaObrig === "function" ? marcaObrig(c, k) : ""}<input name="${k}" value="${esc(cad[k])}" ${a.includes("type=") ? a : 'type="text" ' + a}>${dica(d)}</label>`;
   const area = ([k, r, d]) => `<label>${r}<textarea name="${k}" maxlength="2000" rows="2">${esc(cad[k])}</textarea>${dica(d)}</label>`;
   return `${impFaixa(c, i)}
   <form data-form="imp-cadastro"><div class="duas"><div class="folha"><h2>Dados da empresa</h2>

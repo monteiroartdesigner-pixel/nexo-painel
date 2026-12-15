@@ -113,7 +113,7 @@ class Fase5(unittest.TestCase):
         self.assertEqual(b.args("nexo360_salvar_etapa")[-1]["p_dados"], {"responsavel": "Ricardo", "prazo": "2099-02-01"})
         self.assertIn("Com Ricardo · Prazo 01/02/2099", pg.inner_text("main"))
         pg.click('.etapa:has([data-etapa-feito="questionario"]) button[data-aba="questionario"]')
-        pg.wait_for_selector('.abas [aria-selected="true"][data-aba="questionario"]')
+        pg.wait_for_selector('.passos [aria-current="step"][data-aba="questionario"]')
         pg.goto(pg.url.split("#")[0] + "#/hoje")
         pg.reload()
         pg.wait_for_selector(".afazer")

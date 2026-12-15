@@ -138,7 +138,13 @@ class Implantacao(unittest.TestCase):
 
     def ficha(self, p, aba, cliente=A):
         pg = p.abrir(f"/central/#/cliente/{cliente}", 1500)
-        pg.click(f'.abas [data-aba="{aba}"]')
+        passos = ("cadastro", "contrato", "acessos", "arquivos", "diagnostico", "questionario", "estrategia", "checklist")
+        if aba in passos:   # 16/12/2026: as partes da implantação ficam dentro da aba Implantação
+            pg.click('.abas [data-aba="implantacao"]')
+            pg.wait_for_selector(f'.passos [data-aba="{aba}"]')
+            pg.click(f'.passos [data-aba="{aba}"]')
+        else:
+            pg.click(f'.abas [data-aba="{aba}"]')
         return pg
 
     # ------------------------------------------------------------------ banco e tela falam a mesma língua
@@ -174,7 +180,8 @@ class Implantacao(unittest.TestCase):
         self.assertIn("Implantação: Oficina Teste", pg.inner_text("main"))
         pg.click("[data-abrir-imp]")
         pg.wait_for_selector('[data-form="imp-cadastro"]')
-        self.assertEqual(pg.get_attribute('.abas [aria-selected="true"]', "data-aba"), "cadastro")
+        self.assertEqual(pg.get_attribute('.abas [aria-selected="true"]', "data-aba"), "implantacao")
+        self.assertEqual(pg.get_attribute('.passos [aria-current="step"]', "data-aba"), "cadastro")
         self.assertEqual(p.erros, [])
 
     def test_iniciar_implantacao_de_um_cliente_que_ja_existe(self):
@@ -296,8 +303,9 @@ class Implantacao(unittest.TestCase):
         pg.wait_for_selector(".vazio-tela")
         self.assertIn("Falta ligar o banco da Implantação", pg.inner_text("main"))
         pg.evaluate(f"location.hash = '#/cliente/{A}'")
-        pg.wait_for_selector('.abas [data-aba="contrato"]')
-        pg.click('.abas [data-aba="contrato"]')
+        pg.wait_for_selector('.abas [data-aba="implantacao"]')
+        pg.click('.abas [data-aba="implantacao"]')
+        pg.click('.passos [data-aba="contrato"]')
         pg.wait_for_timeout(600)
         self.assertIsNotNone(pg.query_selector('[data-form="contrato"]'), "o contrato antigo continua")
         self.assertIn("Falta ligar o banco da Implantação", pg.inner_text("main"))

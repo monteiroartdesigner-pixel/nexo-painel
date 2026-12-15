@@ -9,7 +9,7 @@
 const ETAPAS = [
   ["cadastro", "Cadastro empresarial concluído", "cadastro", "razão social e CNPJ preenchidos"],
   ["contrato", "Contrato anexado", "contrato", "contrato assinado nos arquivos"],
-  ["servicos", "Serviços contratados cadastrados", "resumo", "serviços marcados no cliente"],
+  ["servicos", "Serviços contratados cadastrados", "contrato", "serviços marcados no cliente"],
   ["questionario", "Questionário respondido", "questionario", "o cliente enviou as respostas"],
   ["responsaveis", "Responsáveis identificados", "cadastro", "alguém do cliente aprova os posts"],
   ["acessos", "Acessos solicitados", "acessos", "algum acesso cadastrado"],

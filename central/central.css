@@ -384,3 +384,21 @@ input[data-quest-link]{font-size:13px}
 .etapas input:disabled+.texto label{cursor:default}
 .etapas li .texto{flex:1;min-width:200px}
 .est-aprovou[hidden]{display:none}
+
+/* Implantação numa aba só, com obrigatórios (16/12/2026) */
+.obrig.folha{border-color:var(--warn-f)}
+.obrig.completo{border-color:var(--ok-f)}
+.obrig h2{margin:0}
+ul.faltam{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+ul.faltam li button,ul.faltam li span{display:inline-flex;align-items:center;min-height:36px;padding:6px 12px;border:1px solid var(--warn);border-radius:999px;background:var(--warn-f);color:var(--warn);font-weight:650;text-decoration:none}
+ul.faltam li button:hover{background:#45330d}
+ul.faltam small{color:var(--suave);font-weight:500;margin-left:4px}
+.passos{display:flex;gap:6px;overflow-x:auto;scrollbar-width:thin;margin:4px 0 16px;padding-bottom:4px}
+.passos button{display:inline-flex;align-items:center;gap:7px;white-space:nowrap;min-height:40px;padding:7px 13px;border:1px solid var(--borda);border-radius:999px;background:var(--folha);color:var(--suave);font-weight:700}
+.passos button:hover{color:var(--texto);border-color:var(--aco)}
+.passos button[aria-current=step]{background:var(--tom);border-color:var(--royal-forte);color:#fff}
+.passos .num{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--marinho2);font-size:12px}
+.passos .falta{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--warn);color:#1a1205;font-size:12px}
+.obrig:not(.folha){font-weight:500;font-size:12px;color:var(--suave);margin-left:4px}
+.obrig.falta:not(.folha){color:var(--bad);font-weight:650}
+ul.faltam li button,ul.faltam li>span{font-size:14px;line-height:1.3}
