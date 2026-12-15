@@ -358,6 +358,8 @@ document.addEventListener("submit", async ev => {
       if (Object.keys(base).length && !(await salvar(id, base))) throw new Error("ja_avisado");
       if (IMP[id]?.implantacao) await rpc("nexo360_salvar_implantacao", { p_cliente: id, p_dados: { cadastro } });
       else await rpc("nexo360_salvar_implantacao", { p_cliente: id, p_dados: { status: "novo", cadastro } });
+      // cliente ativo: leva razão social, CNPJ e endereço para os campos vazios da empresa no financeiro (sem esperar)
+      if (achar(id)?.situacao === "ativo" && typeof finGarantir === "function") finGarantir(id, true).then(ok => ok && typeof carregarFinanceiro === "function" && carregarFinanceiro());
     }, "Cadastro salvo.");
   }
   if (tipo === "imp-contato") {

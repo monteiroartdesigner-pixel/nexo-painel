@@ -693,7 +693,7 @@ document.addEventListener("click", async ev => {
   }
   if ((el = q("[data-excluir]"))) {
     const c = achar(el.dataset.excluir);
-    janela(`<h2>Excluir ${esc(c.nome)}?</h2><p>Sai de todos os lugares: Hoje, Clientes, Marketing, os posts e o link de aprovação.${c.lead_id || estadoRx(c).prospect ? " O contato dela no Prospect também é apagado." : ""}${parado(c) ? "" : " Se for só parar por um tempo, use Desativar."}</p><div class="fila"><button class="btn perigo" data-confirmar="${esc(c.id)}">Excluir</button><button class="btn" data-fechar>Cancelar</button></div>`);
+    janela(`<h2>Excluir ${esc(c.nome)}?</h2><p>Sai da Central: Hoje, Clientes, Marketing, os posts e o link de aprovação. Não dá para desfazer.</p>${c.lead_id || estadoRx(c).prospect ? "<p>O contato no Prospect também é apagado.</p>" : ""}${typeof finDe === "function" && finDe(c.id)?.ligado ? "<p>No Financeiro, a empresa vai para as arquivadas e dá para restaurar lá. Se tiver cobrança em aberto, ela continua ativa no Financeiro.</p>" : ""}${parado(c) ? "" : "<p>Para parar só por um tempo, use Desativar.</p>"}<div class="fila"><button class="btn perigo" data-confirmar="${esc(c.id)}">Excluir</button><button class="btn" data-fechar>Cancelar</button></div>`);
     return;
   }
   if ((el = q("[data-descartar]"))) {
@@ -715,17 +715,24 @@ document.addEventListener("click", async ev => {
     el.disabled = true;
     try {
       const c = achar(el.dataset.confirmar), rx = c && estadoRx(c), lead = c?.lead_id || rx?.prospect?.id;
-      await rpc("nexo360_excluir_cliente", { p_id: el.dataset.confirmar });
+      // ligado ao financeiro: a empresa de lá é arquivada (não apagada) ANTES, enquanto a Central ainda conhece o cliente
+      let fin = "", finErro = false, arquivou = false;
+      if (c && typeof finDe === "function" && (FIN === null || FIN?.erro)) { fin = " Confira no Financeiro se a empresa precisa ser arquivada."; finErro = true; }
+      else if (c && typeof finDe === "function" && finDe(c.id)?.ligado)
+        fin = await ponte("arquivar", { cliente: c.id }).then(() => { arquivou = true; return ""; },
+          e => e.message === "cobranca_aberta" ? " No Financeiro, a empresa tem cobrança em aberto e continua ativa." : (finErro = true, " O Financeiro não respondeu: arquive a empresa lá."));
+      try { await rpc("nexo360_excluir_cliente", { p_id: el.dataset.confirmar }); }
+      catch (e) { if (arquivou) e.finArquivou = true; throw e; }
       // o robô ainda não pesquisou: tira da fila, para ela não aparecer depois no Prospect
       if (rx?.pedido?.status === "na_fila") await rpc("nexo_cancelar_link", { p_pedido: rx.pedido.id }).catch(() => {});
       const sobrou = lead ? await apagarDoProspect(lead).then(() => false, () => true) : false;
       D.clientes = D.clientes.filter(c => c.id !== el.dataset.confirmar);
       D.posts = D.posts.filter(p => p.cliente_id !== el.dataset.confirmar);
       if (EMPRESA === el.dataset.confirmar) escolherEmpresa("");
-      $("#janela").close(); avisar(sobrou ? "Saiu da Central, mas o contato continua no Prospect. Apague lá pelo X." : "Excluído.", sobrou);
+      $("#janela").close(); avisar((sobrou ? "Saiu da Central, mas o contato continua no Prospect. Apague lá pelo X." : "Excluído da Central.") + fin, sobrou || finErro);
       irPara(rota().t === "cliente" ? "#/clientes" : location.hash || "#/hoje");
     }
-    catch (e) { el.disabled = false; avisar(msgErro(e), true); }
+    catch (e) { el.disabled = false; avisar(msgErro(e) + (e?.finArquivou ? " A empresa já foi arquivada no Financeiro: restaure lá em Empresas, Arquivadas." : ""), true); }
   }
 });
 document.addEventListener("input", ev => { if (ev.target.id === "fq") { F.q = ev.target.value; $("#funil").innerHTML = colunas(); } });

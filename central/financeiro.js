@@ -34,9 +34,31 @@ async function ponte(acao, extra = {}) {
   if (!j?.ok) throw new Error(j?.erro || "fora_do_ar");
   return j;
 }
+// Cliente que fechou (ativo) tem de existir no financeiro, com o cadastro da Central. A ponte ("garantir") acha ou
+// cadastra a empresa, liga as duas e preenche só os campos vazios de lá. Roda sozinha depois do status, um cliente
+// por vez e uma vez por sessão; ao salvar o cadastro da Implantação roda de novo para levar os dados novos.
+// Empresa parecida já cadastrada lá (candidata): não roda; a pessoa confirma pelo "Ligar".
+// Quem foi desligado à mão fica de fora (guardado neste navegador): a ligação desfeita não volta sozinha.
+const FIN_DESLIGADOS = new Set((() => { try { return JSON.parse(localStorage.getItem("nexo_fin_desligados") || "[]"); } catch { return []; } })());
+const FIN_GARANTIDO = new Set(FIN_DESLIGADOS);
+function finDesligado(id) {
+  FIN_DESLIGADOS.add(id); FIN_GARANTIDO.add(id);
+  try { localStorage.setItem("nexo_fin_desligados", JSON.stringify([...FIN_DESLIGADOS].slice(-200))); } catch { /* sem espaço: vale nesta sessão */ }
+}
+async function finGarantir(id, deNovo = false) {
+  if (FIN_DESLIGADOS.has(id) || (!deNovo && FIN_GARANTIDO.has(id))) return false;
+  FIN_GARANTIDO.add(id);
+  try { return !!(await ponte("garantir", { cliente: id })).empresa; } catch { return false; }
+}
 async function carregarFinanceiro() {
   try { FIN = await ponte("status"); }
   catch (e) { FIN = { erro: fimErro(e) }; }
+  if (FIN && !FIN.erro) {
+    let criou = false;
+    for (const c of D.clientes.filter(c => c.situacao === "ativo" && finDe(c.id) && !finDe(c.id).ligado && !finDe(c.id).candidata && !FIN_GARANTIDO.has(c.id)).slice(0, 5))
+      criou = (await finGarantir(c.id)) || criou;
+    if (criou) { try { FIN = await ponte("status"); } catch { /* fica o status de antes */ } }
+  }
   finChegou();
 }
 // A resposta chega depois da tela. Só mexe no que é do financeiro: o menu, a aba Financeiro e o Hoje.
@@ -268,7 +290,7 @@ document.addEventListener("click", async ev => {
     <div class="fila"><button class="btn perigo" data-fin-desligar-sim="${esc(el.dataset.finDesligar)}">Desligar</button><button class="btn" data-fechar>Cancelar</button></div>`);
   if ((el = q("[data-fin-desligar-sim]"))) {
     el.disabled = true;
-    try { await ponte("desligar", { cliente: el.dataset.finDesligarSim }); $("#janela").close(); avisar("Desligado do financeiro."); await carregarFinanceiro(); }
+    try { await ponte("desligar", { cliente: el.dataset.finDesligarSim }); finDesligado(el.dataset.finDesligarSim); $("#janela").close(); avisar("Desligado do financeiro."); await carregarFinanceiro(); }
     catch (e) { el.disabled = false; avisar(fimErro(e), true); }
   }
 });

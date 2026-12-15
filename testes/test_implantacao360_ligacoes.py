@@ -114,6 +114,90 @@ class Ligacoes(unittest.TestCase):
         self.assertIn("1 publicado", pg.inner_text(".passo"))
         self.assertEqual(p.erros, [])
 
+    def test_cliente_ativo_sem_empresa_vai_sozinho_para_o_financeiro(self):
+        """Fechou (ativo) e não está ligado: a Central pede "garantir" uma vez, só desse cliente, e lê o status de novo."""
+        pedidos = []
+        vazio = {**FIN, "clientes": {A: {"ligado": False, "candidata": None}, ti.B: {"ligado": False, "candidata": None}}}
+
+        def responde(r):
+            corpo = json.loads(r.request.post_data or "{}")
+            pedidos.append((corpo.get("acao"), corpo.get("cliente")))
+            body = {"ok": True, "empresa": {"id": "f9", "como": "nova"}, "preenchidos": []} if corpo.get("acao") == "garantir" else vazio
+            r.fulfill(status=200, content_type="application/json", headers={"Access-Control-Allow-Origin": "*"}, body=json.dumps(body))
+
+        p = ti.Implantacao.pagina(self, Banco8(), 1280)
+        p.ctx.route("https://financeiro.nexoprospect.com/**", responde)
+        pg = p.abrir("/central/#/clientes", 1500)
+        pg.wait_for_timeout(800)
+        garantir = [c for a, c in pedidos if a == "garantir"]
+        self.assertEqual(garantir, [A])   # B está em "proposta": não vai
+        self.assertGreaterEqual([a for a, _ in pedidos].count("status"), 2)   # leu o status de novo depois
+        self.assertEqual(p.erros, [])
+
+    def test_empresa_parecida_ou_desligada_nao_liga_sozinha(self):
+        pedidos = []
+        sugere = {**FIN, "clientes": {A: {"ligado": False, "candidata": {"id": "f2", "nome": "Oficina Teste ME"}}}}
+
+        def responde(r):
+            corpo = json.loads(r.request.post_data or "{}")
+            pedidos.append(corpo.get("acao"))
+            r.fulfill(status=200, content_type="application/json", headers={"Access-Control-Allow-Origin": "*"}, body=json.dumps(sugere))
+
+        p = ti.Implantacao.pagina(self, Banco8(), 1280)
+        p.ctx.route("https://financeiro.nexoprospect.com/**", responde)
+        pg = p.abrir("/central/#/clientes", 1500)
+        pg.wait_for_timeout(800)
+        self.assertNotIn("garantir", pedidos)   # candidata: quem liga é a pessoa
+        pedidos.clear()
+        pg.evaluate(f"localStorage.setItem('nexo_fin_desligados', JSON.stringify(['{A}']))")
+        sugere["clientes"] = {A: {"ligado": False, "candidata": None}}
+        pg.reload(); pg.wait_for_timeout(1500)
+        self.assertNotIn("garantir", pedidos)   # desligado à mão não volta sozinho
+        self.assertEqual(p.erros, [])
+
+    def test_excluir_cliente_ligado_arquiva_a_empresa_no_financeiro_antes(self):
+        ordem = []
+
+        class Banco9(Banco8):
+            def responder(self, nome, a):
+                if nome == "nexo360_excluir_cliente":
+                    ordem.append("excluir")
+                    return 200, None
+                return super().responder(nome, a)
+
+        def responde(r):
+            corpo = json.loads(r.request.post_data or "{}")
+            if corpo.get("acao") == "arquivar":
+                ordem.append("arquivar:" + corpo.get("cliente", ""))
+                body = {"ok": False, "erro": "cobranca_aberta"}
+            else:
+                body = FIN
+            r.fulfill(status=200, content_type="application/json", headers={"Access-Control-Allow-Origin": "*"}, body=json.dumps(body))
+
+        p = ti.Implantacao.pagina(self, Banco9(), 1280)
+        p.ctx.route("https://financeiro.nexoprospect.com/**", responde)
+        pg = p.abrir(f"/central/#/cliente/{A}", 1500)
+        pg.click(f'[data-excluir="{A}"]')
+        self.assertIn("No Financeiro, a empresa vai para as arquivadas", pg.inner_text("#janela"))
+        pg.click(f'[data-confirmar="{A}"]')
+        pg.wait_for_timeout(800)
+        self.assertEqual(ordem[:2], ["arquivar:" + A, "excluir"])
+        self.assertIn("cobrança em aberto", pg.inner_text("body"))
+
+    def test_gatilho_do_prospect_so_para_a_nexo_e_nunca_trava_o_prospect(self):
+        sql = ti.SQL.with_name("20261216180000_nexo360_prospect_fechou.sql").read_text(encoding="utf-8")
+        self.assertIn("new.empresa_id is distinct from '00000000-0000-4000-a000-000000000002'", sql)   # só o Prospect da NEXO
+        self.assertIn("after insert on prospect.empresas", sql)                            # já nasce como cliente
+        self.assertNotIn("excluido_em = null", sql)                                        # excluído na Central não volta sozinho
+        self.assertIn("exception when others then", sql)                                   # erro aqui não desfaz o "cliente" do Prospect
+        self.assertIn("security definer set search_path = ''", sql)
+        self.assertIn("revoke all on function nexo.prospect_fechou360() from public, anon, authenticated", sql)
+        self.assertIn("when (new.status = 'cliente' and old.status is distinct from 'cliente')", sql)
+        self.assertIn("on conflict (cliente_id) do nothing", sql)
+        rev = ti.SQL.with_name("20261216180000_nexo360_prospect_fechou.reverter.sql").read_text(encoding="utf-8")
+        self.assertIn("drop trigger if exists empresas_fechou360", rev)
+        self.assertIn("drop trigger if exists empresas_fechou360_novo", rev)
+
 
 if __name__ == "__main__":
     unittest.main()
