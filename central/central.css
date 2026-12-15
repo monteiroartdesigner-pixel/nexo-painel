@@ -365,3 +365,12 @@ details.pasta summary{cursor:pointer;font-weight:700;padding:10px 0;list-style-p
 details.pasta summary:focus-visible{outline:2px solid var(--azul);outline-offset:2px;border-radius:4px}
 .quem.busca input{min-width:0;width:220px;max-width:100%}
 @media (max-width:560px){.quem.busca{width:100%}.quem.busca input{width:100%}}
+
+/* Implantação, Fase 4 (15/12/2026): Diagnóstico e Questionário */
+.diag-area{font-size:14px;text-transform:uppercase;letter-spacing:.06em;color:var(--suave);margin:18px 0 4px}
+.diag-area:first-of-type{margin-top:8px}
+.fin-lista li .texto>p{margin:0 0 6px;overflow-wrap:anywhere}
+dl.quest{margin:0}
+dl.quest dt{font-weight:700;color:var(--suave);font-size:14px;margin-top:12px}
+dl.quest dd{margin:3px 0 0;white-space:pre-line;overflow-wrap:anywhere}
+input[data-quest-link]{font-size:13px}

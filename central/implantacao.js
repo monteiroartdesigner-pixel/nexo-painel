@@ -26,7 +26,7 @@ const AC_ST = { pendente: ["Pendente", "warn"], solicitado: ["Solicitado ao clie
 const AC_ABERTO = ["pendente", "solicitado", "com_problema"];
 const HIST = { cadastro: "Cadastro", contrato: "Contrato", documento: "Documento", contato: "Responsável do cliente", status: "Status",
   responsavel: "Responsável na NEXO", reuniao: "Reunião", decisao: "Decisão", aprovacao: "Aprovação", solicitacao: "Solicitação",
-  observacao: "Observação", atendimento: "Atendimento", acesso: "Acesso" };
+  observacao: "Observação", atendimento: "Atendimento", acesso: "Acesso", diagnostico: "Diagnóstico", questionario: "Questionário" };
 const HIST_MAO = ["reuniao", "decisao", "aprovacao", "solicitacao", "observacao", "atendimento"];
 const DOC_TIPOS = ["application/pdf", "image/png", "image/jpeg", "image/webp", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.oasis.opendocument.text", "text/plain",
@@ -73,7 +73,7 @@ function impFaltas(i, c, contatos, documentos) {
   return f;
 }
 const IMP_BASICO = 5;
-const IMP_ABAS = ["cadastro", "contrato", "acessos", "arquivos", "historico"];
+const IMP_ABAS = ["cadastro", "contrato", "acessos", "arquivos", "diagnostico", "questionario", "historico"];
 const impDe = id => (D.implantacoes || []).find(i => i.cliente_id === id);
 
 async function impRecarregarLista() {
@@ -108,6 +108,8 @@ function cartaoImp(i) {
     <p class="peq">${feito} de ${IMP_BASICO} itens básicos · ${i.responsavel ? "Responsável: " + esc(i.responsavel) : '<span class="ruim">Sem responsável na NEXO</span>'}</p>
     ${falta.length ? `<p class="peq">Falta: ${esc(falta.join(", "))}</p>` : `<p class="peq bom">Básico completo.</p>`}
     ${i.acessos_pendentes ? `<p class="peq">${i.acessos_pendentes} acesso${i.acessos_pendentes > 1 ? "s" : ""} esperando liberação</p>` : ""}
+    ${i.questionario ? `<p class="peq">Questionário: ${i.questionario.status === "respondido" ? (i.questionario.revisado_em ? "respondido e lido" : '<span class="ruim">respondido, falta ler</span>') : "esperando o cliente"}</p>` : ""}
+    ${i.a_validar ? `<p class="peq">${i.a_validar} informação${i.a_validar > 1 ? "ões" : ""} do diagnóstico a validar</p>` : ""}
     <p class="peq">Atualizado em ${quando(i.atualizado_em)}</p></div>`;
 }
 function vImplantacao() {

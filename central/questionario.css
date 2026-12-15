@@ -1,0 +1,15 @@
+/* Questionário do cliente: mesmo visual da página de aprovar (aprovar.css), com os campos de resposta. */
+fieldset.bloco{min-width:0;margin-inline:0}
+.bloco{background:var(--folha);border:1px solid var(--linha);border-radius:var(--r);padding:16px 15px 6px;margin-top:18px}
+.bloco h2{margin-bottom:12px}
+.pergunta{margin-bottom:14px}
+.pergunta small{display:block;font-weight:500;font-size:13px;color:var(--suave);margin-top:2px}
+.pergunta textarea{min-height:64px}
+.pergunta input{display:block;width:100%;min-height:46px;margin:5px 0 0;border:1px solid var(--borda);border-radius:10px;padding:10px 12px;background:rgb(255 255 255/.04);color:var(--texto);font:inherit}
+.pergunta input:focus,.pergunta textarea:focus{border-color:var(--azul);outline:none}
+.acoes{position:sticky;bottom:0;display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px;padding:12px 0 14px;background:linear-gradient(transparent,var(--fundo) 30%)}
+.salvo{font-size:13px;color:var(--suave);margin-top:6px}
+.enviado{background:var(--ok-f);color:var(--ok);border-radius:var(--r);padding:18px 16px;margin-top:18px}
+.enviado p{margin-top:6px;color:var(--texto)}
+.lido dt{font-weight:700;margin-top:12px;color:var(--suave);font-size:14px}
+.lido dd{margin:3px 0 0;white-space:pre-line;overflow-wrap:anywhere}
