@@ -212,6 +212,11 @@ class RaioxNaFicha(unittest.TestCase):
         p = self.pagina(largura=390)
         pg = self.abrir_ficha(p)
         pg.wait_for_selector("#drawer [data-rx-cartao]")
+        anterior = None
+        for _ in range(30):   # a gaveta entra deslizando da direita: mede depois que ela para
+            agora = pg.eval_on_selector("#drawer", "d => Math.round(d.getBoundingClientRect().x)")
+            if agora == anterior: break
+            anterior = agora; pg.wait_for_timeout(100)
         self.assertFalse(pg.evaluate("document.documentElement.scrollWidth > innerWidth + 1"))
         self.assertFalse(pg.evaluate("(() => { const d = document.querySelector('#drawer'); return d.scrollWidth > d.clientWidth + 1; })()"))
         for b in pg.locator("#drawer [data-rxc]").all():
@@ -255,7 +260,7 @@ class HojeDaCentral(unittest.TestCase):
         self.assertIn("Montar o raio-x: Pizzaria Teste", texto)
         self.assertIn("só Instagram", texto)
         links = pg.eval_on_selector_all("main a.btn", "l => l.map(a => a.getAttribute('href'))")
-        self.assertIn("#/marketing/marcas", links)
+        self.assertIn("#/marketing/robo", links)
         self.assertIn("#/prospect/11111111-1111-4111-8111-111111111111", links)
         self.assertEqual(p.erros, [])
 
@@ -272,11 +277,55 @@ class HojeDaCentral(unittest.TestCase):
         p = self.pagina(self.PROSPECT, [])
         pg = p.abrir("/central/#/hoje", 2500)
         pg.wait_for_selector(".afazer")
+        pg.wait_for_selector("iframe[data-quadro=prospect][data-pronto]", state="attached")   # o Prospect já carregou escondido
         pg.click('a[href="#/prospect/11111111-1111-4111-8111-111111111111"]')
-        pg.wait_for_selector("iframe[data-quadro=prospect]")
-        src = pg.get_attribute("iframe[data-quadro=prospect]", "src")
-        self.assertEqual(src, "/#/crm?ficha=11111111-1111-4111-8111-111111111111")
+        pg.wait_for_selector("iframe[data-quadro=prospect]:not([hidden])")
+        quadro = next(f for f in pg.frames if f.parent_frame and "/central/" not in f.url)
+        for _ in range(50):   # o Prospect abre a ficha e limpa o pedido do endereço
+            if quadro.url.endswith("#/crm"): break
+            pg.wait_for_timeout(100)
+        self.assertTrue(quadro.url.endswith("#/crm"), quadro.url)
+        self.assertEqual(pg.locator("#quadros iframe").count(), 2)
         self.assertEqual(pg.evaluate("location.hash"), "#/prospect")
+
+
+    def test_prospect_e_marketing_ja_ficam_carregando_escondidos(self):
+        """15/12/2026: depois que o Hoje aparece, a Central já carrega o Prospect e o Marketing por trás, para o clique ser na hora."""
+        p = self.pagina([], [])
+        pg = p.abrir("/central/#/hoje", 2500)
+        pg.wait_for_selector("iframe[data-quadro=marketing]", state="attached")
+        quadros = pg.eval_on_selector_all("#quadros iframe", "l => l.map(f => [f.dataset.quadro, f.hidden])")
+        self.assertEqual(sorted(quadros), [["marketing", True], ["prospect", True]])
+        self.assertTrue(pg.eval_on_selector("#quadros", "c => c.hidden"))   # o Hoje continua na tela
+        pg.click('a[href="#/prospect"]')
+        pg.wait_for_selector("iframe[data-quadro=prospect]:not([hidden])")
+        self.assertEqual(pg.locator("#quadros iframe").count(), 2)   # não abriu um terceiro
+
+    def test_marketing_abre_dentro_da_central_sem_baldeacao(self):
+        """15/12/2026, Ricardo: "quero que ele abra já dentro da plataforma 360", sem ir para o aplicativo do Marketing."""
+        p = self.pagina([], [{"id": "c1", "status": "revisar"}])
+        pg = p.abrir("/central/#/marketing/robo", 3000)
+        pg.wait_for_selector("iframe[data-quadro=marketing]:not([hidden])")
+        fr = None
+        for _ in range(40):
+            fr = next((f for f in pg.frames if "marketing.html" in f.url), None)
+            if fr and fr.query_selector("#telaApp:not(.oculto)"): break
+            pg.wait_for_timeout(150)
+        self.assertIn("embutido=1", fr.url)
+        self.assertEqual(fr.eval_on_selector(".lado", "e => getComputedStyle(e).display"), "none", "sem o menu do aplicativo")
+        self.assertEqual(fr.inner_text("#tituloAba"), "Aprovar")
+        self.assertIsNotNone(fr.query_selector(".cab #selAgente"), "a marca se escolhe no topo")
+        self.assertIn("Peças do robô", pg.inner_text(".abas"))
+        pg.select_option("[data-mkt-mais]", "agente")
+        pg.wait_for_timeout(800)
+        self.assertEqual(pg.evaluate("location.hash"), "#/marketing/app-agente")
+        self.assertEqual(fr.inner_text("#tituloAba"), "Identidade")
+        self.assertEqual(pg.locator("#quadros iframe").count(), 2, "trocou de tela sem abrir outro quadro")
+        pg.evaluate("location.hash = '#/marketing/marcas'")   # link antigo continua levando às peças do robô
+        pg.wait_for_timeout(800)
+        self.assertEqual(fr.inner_text("#tituloAba"), "Aprovar")
+        self.assertFalse(pg.evaluate("document.documentElement.scrollWidth > innerWidth + 1"))
+        self.assertEqual(p.erros, [])
 
 
 class FichaPeloLink(unittest.TestCase):

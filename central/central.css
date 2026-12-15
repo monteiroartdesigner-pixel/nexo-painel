@@ -325,9 +325,32 @@ dialog img.grande{display:block;max-width:100%;max-height:68vh;margin:0 auto 14p
 @media (max-width:860px){aside nav a.fora{display:none}.fin-faixa>.btn{margin-left:0}}
 @media (prefers-reduced-motion:reduce){*{transition:none !important}}
 
-/* celular estreito: o menu de baixo desliza de lado em vez de cortar os nomes */
-@media (max-width:380px){
+/* celular: o menu de baixo desliza de lado em vez de cortar os nomes (com a Implantação são 6 itens) */
+@media (max-width:560px){
  aside nav{overflow-x:auto;scrollbar-width:none}
  aside nav::-webkit-scrollbar{display:none}
  aside nav a{flex:0 0 auto;padding:8px 7px}
 }
+
+/* Marketing (15/12/2026): "Mais" com as outras telas do robô, na mesma linha das abas */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.abas .mais{display:inline-flex;align-items:center;border-bottom:3px solid transparent}
+.abas .mais.atual{border-bottom-color:var(--azul)}
+.abas .mais select{width:auto;min-width:0;appearance:auto;background:transparent;border:0;color:var(--suave);font:inherit;font-weight:700;padding:9px 10px;cursor:pointer}
+.abas .mais.atual select,.abas .mais select:hover{color:var(--texto)}
+.abas .mais select option{background:#0b1220;color:#fff}
+
+/* Implantação de clientes (15/12/2026) */
+.barra{height:6px;border-radius:99px;background:#1A2136;margin:10px 0 6px;overflow:hidden}
+.barra span{display:block;height:100%;background:var(--royal) var(--botao);border-radius:inherit}
+.peq.bom{color:var(--ok)}
+.dica{display:block;font-size:12px;font-weight:500;color:var(--suave);margin-top:4px;line-height:1.35}
+.imp-faixa{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end}
+.imp-faixa label{flex:1 1 220px;margin:0}
+.imp-faixa h2{margin:0 0 2px}
+.imp-faixa>div{flex:1 1 260px}
+.imp-faixa .largo{flex-basis:100%;margin:0}
+.papeis{border:0;padding:0;margin:6px 0 10px}
+.papeis legend{font-weight:700;margin-bottom:4px}
+.imp-doc{border-top:1px solid var(--linha);margin-top:12px;padding-top:12px}
+.hist p{margin:6px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}

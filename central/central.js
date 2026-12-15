@@ -2,7 +2,7 @@
    Mesmo login do Prospect. Banco: nexo360_painel, nexo360_salvar_cliente, nexo360_importar_pedido, nexo360_excluir_cliente,
    nexo360_posts, nexo360_salvar_post, nexo360_excluir_post, nexo360_arte, nexo360_links, nexo360_link_novo (o link em que o
    cliente aprova sozinho, página aprovar.html) e, só para ler as marcas da NEXO, nexo_conteudos.
-   O financeiro (propostas e faturas) fica em financeiro.js. */
+   O financeiro (propostas e faturas) fica em financeiro.js. A implantação de clientes (onboarding) fica em implantacao.js. */
 "use strict";
 const URL_BANCO = "https://rtjcvvjmmljizkjnztlb.supabase.co";
 const CHAVE_PUBLICA = "sb_publishable_wInsjqMkI_MVpK8zJFbfeg_A-SPDB6y";   // chave pública (a mesma do Prospect)
@@ -18,7 +18,11 @@ const POST_ST = { ideia: ["A fazer", ""], aprovar: ["Esperando aprovação", "wa
 const ABAS_MKT = { aprovar: ["Para aprovar", ["aprovar", "ajustar"]], fazer: ["A fazer", ["ideia"]], aprovados: ["Aprovados", ["aprovado"]], publicados: ["Publicados", ["publicado"]] };
 const TIPOS = { post: "Post", carrossel: "Carrossel", reel: "Reel", story: "Story" };
 const AGENTE_CASA = "00000000-0000-4000-a000-000000000101";   // as marcas da própria NEXO no NEXO Marketing
-const QUADROS = { prospect: ["/", "NEXO Prospect"], marketing: ["/marketing.html", "NEXO Marketing: suas marcas"] };
+const QUADROS = { prospect: ["/", "NEXO Prospect"], marketing: ["/marketing.html?embutido=1", "NEXO Marketing: peças do robô"] };
+// Telas do robô de marketing que abrem dentro da Central, sem o menu dele (15/12/2026: um caminho só).
+const MKT_APP = { ideias: "Pedir peça", atividade: "Histórico", equipe: "Equipe", inicio: "Resumo do robô", agente: "Identidade", conhecimento: "Base da marca", integracoes: "Contas conectadas", funcoes: "Permissões", ajuda: "Ajuda" };
+const abaDoApp = id => id === "robo" || id === "marcas" ? "aprovar" : /^app-[a-z]+$/.test(id || "") && MKT_APP[id.slice(4)] ? id.slice(4) : null;
+const rumoApp = aba => aba === "aprovar" ? "#/marketing/robo" : "#/marketing/app-" + aba;
 const CORES = ["#1d46c4", "#8a3b12", "#0b6b45", "#7a1f6b", "#a3131c", "#0f6e7e", "#6b5200", "#3b3f9e"];
 
 let D = { clientes: [], pedidos: [], posts: [], casa: null, links: null, semPosts: false }, ABA = "resumo", EMPRESA = "";
@@ -77,11 +81,14 @@ async function carregar() {
   try {
     const painel = await rpc("nexo360_painel", {});
     // O Marketing é um extra: se falhar, o resto da Central continua funcionando.
-    const [posts, casa, links, prospect] = await Promise.allSettled([rpc("nexo360_posts", {}), rpc("nexo_conteudos", { p_agente: AGENTE_CASA }), rpc("nexo360_links", {}), rpc("nexo_prospect_raiox_hoje", {})]);
+    const [posts, casa, links, prospect, implantacoes] = await Promise.allSettled([rpc("nexo360_posts", {}), rpc("nexo_conteudos", { p_agente: AGENTE_CASA }), rpc("nexo360_links", {}), rpc("nexo_prospect_raiox_hoje", {}), rpc("nexo360_implantacoes", {})]);
     D = { ...painel, posts: posts.status === "fulfilled" ? posts.value || [] : [], semPosts: posts.status === "rejected",
       prospect: prospect.status === "fulfilled" && Array.isArray(prospect.value) ? prospect.value : [],   // o Prospect também é um extra
       casa: casa.status === "fulfilled" && Array.isArray(casa.value) ? casa.value : null,
-      links: links.status === "fulfilled" ? links.value || {} : null };
+      links: links.status === "fulfilled" ? links.value || {} : null,
+      implantacoes: implantacoes.status === "fulfilled" && Array.isArray(implantacoes.value) ? implantacoes.value : null,   // a implantação também é um extra
+      semImplantacao: implantacoes.status === "rejected" && impSemBanco(implantacoes.reason) };
+    IMP = {};
     if (EMPRESA && !achar(EMPRESA)) escolherEmpresa("");
   }
   catch (e) {
@@ -93,6 +100,7 @@ async function carregar() {
     return false;
   }
   desenhar();
+  setTimeout(preCarregarQuadros, 1200);   // depois que o Hoje já está na tela
   FIN = null; carregarFinanceiro();   // o financeiro é um extra: chega depois e, se falhar, o resto continua
   return true;
 }
@@ -105,6 +113,7 @@ function afazeres() {
   for (const c of vivos.filter(c => c.proxima_data && c.proxima_data <= h).sort((a, b) => a.proxima_data.localeCompare(b.proxima_data)))
     l.push({ t: `${c.proxima_acao || "Falar com o cliente"}: ${c.nome}`, s: c.proxima_data < h ? `Atrasado desde ${dataBR(c.proxima_data)}` : "Para hoje", ruim: c.proxima_data < h, c, id: c.id, feito: true, acao: c.situacao === "raiox" ? `<button class="btn" data-abrir-raiox="${esc(c.id)}">Fazer raio-x</button>` : "" });
   l.push(...finAfazeres(vivos));
+  l.push(...impAfazeres());
   for (const p of D.posts) {
     const c = vivos.find(x => x.id === p.cliente_id);
     if (!c) continue;
@@ -117,7 +126,7 @@ function afazeres() {
   if (!EMPRESA) {
     // Marketing da própria NEXO: as peças do robô esperando revisão (antes só apareciam dentro do Marketing)
     const rever = paraRever().length;
-    if (rever) l.push({ nexo: true, t: "Revisar o Marketing da NEXO", s: `${plural(rever, "peça esperando", "peças esperando")} você. Nada é publicado sozinho.`, acao: `<a class="btn" href="#/marketing/marcas">Ver as peças</a>` });
+    if (rever) l.push({ nexo: true, t: "Revisar o Marketing da NEXO", s: `${plural(rever, "peça esperando", "peças esperando")} você. Nada é publicado sozinho.`, acao: `<a class="btn" href="#/marketing/robo">Ver as peças</a>` });
     // Prospect: quem ainda não recebeu contato. Com raio-x é só enviar; sem, monta-se com um clique na ficha.
     for (const p of (D.prospect || []).slice(0, 5)) l.push({ t: `${p.tem_raiox ? "Enviar o raio-x" : "Montar o raio-x"}: ${p.nome}`,
       s: [p.cidade, p.whatsapp ? "tem WhatsApp" : "só Instagram", "Prospect"].filter(Boolean).join(" · "), quem: { id: p.id, nome: p.nome },
@@ -227,8 +236,8 @@ function vCliente(id) {
   if (!c) return `<h1>Cliente não encontrado</h1><p><a href="#/clientes">Voltar para Clientes</a></p>`;
   return `<a href="#/clientes">← Clientes</a><div class="topo ficha"><div class="quem-e">${marcaDe(c)}<div><h1>${esc(c.nome)}</h1><p class="sub">${esc([c.ramo, c.cidade].filter(Boolean).join(" · "))} ${selo(SIT[c.situacao][0], SIT[c.situacao][1])}</p></div></div>
   <div class="fila">${c.whatsapp ? `<a class="btn pri" href="${esc(zapLink(c))}" target="_blank" rel="noopener">Abrir WhatsApp</a>` : ""}${botaoLigar(c, "btn")}<button class="btn perigo" data-excluir="${esc(c.id)}">Excluir</button></div></div>
-  <div class="abas" role="tablist">${[["resumo", "Resumo"], ["raiox", "Raio-x"], ["marketing", "Marketing"], ["financeiro", "Financeiro"], ["contrato", "Contrato e serviços"]].map(([k, n]) => `<button role="tab" aria-selected="${ABA === k}" data-aba="${k}">${n}</button>`).join("")}</div>
-  ${ABA === "contrato" ? abaContrato(c) : ABA === "financeiro" ? abaFinanceiro(c) : ABA === "marketing" ? abaMarketing(c) : ABA === "raiox" ? abaRaiox(c) : abaResumo(c)}`;
+  <div class="abas" role="tablist">${[["resumo", "Resumo"], ["cadastro", "Cadastro"], ["contrato", "Contrato"], ["raiox", "Raio-x"], ["marketing", "Marketing"], ["financeiro", "Financeiro"], ["historico", "Histórico"]].map(([k, n]) => `<button role="tab" aria-selected="${ABA === k}" data-aba="${k}">${n}</button>`).join("")}</div>
+  ${ABA === "cadastro" ? abaCadastro(c) : ABA === "historico" ? abaHistorico(c) : ABA === "contrato" ? abaContratoImp(c) : ABA === "financeiro" ? abaFinanceiro(c) : ABA === "marketing" ? abaMarketing(c) : ABA === "raiox" ? abaRaiox(c) : abaResumo(c)}`;
 }
 
 /* ---------------------------------------------------------------- Marketing */
@@ -283,7 +292,10 @@ const paraRever = () => (D.casa || []).filter(x => x.status === "revisar" || x.s
 function abasDoMarketing(atual) {
   const meus = D.posts.filter(noMarketing);
   const aba = (k, nome, n, href) => `<a href="${href}" ${atual === k ? 'aria-current="page"' : ""}>${nome}${n ? ` <span class="conta">${n}</span>` : ""}</a>`;
-  return `<nav class="abas" aria-label="Partes do Marketing">${Object.entries(ABAS_MKT).map(([k, [nome, st]]) => aba(k, nome, k === "publicados" ? 0 : meus.filter(p => st.includes(p.status)).length, rumoMkt(k))).join("")}<span class="separa"></span>${aba("marcas", "Minhas marcas", paraRever().length, "#/marketing/marcas")}</nav>`;
+  const app = atual?.startsWith("app-") ? atual.slice(4) : "";
+  const mais = `<label class="mais${app ? " atual" : ""}"><span class="sr">Mais telas do Marketing</span><select data-mkt-mais>
+    <option value="">${app ? esc(MKT_APP[app]) : "Mais"}</option>${Object.entries(MKT_APP).filter(([k]) => k !== app).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join("")}</select></label>`;
+  return `<nav class="abas" aria-label="Partes do Marketing">${Object.entries(ABAS_MKT).map(([k, [nome, st]]) => aba(k, nome, k === "publicados" ? 0 : meus.filter(p => st.includes(p.status)).length, rumoMkt(k))).join("")}${aba("robo", "Peças do robô", paraRever().length, "#/marketing/robo")}${mais}</nav>`;
 }
 function vMarketing(aba) {
   const cabeca = `<div class="topo"><div><h1>Marketing</h1><p class="sub">${soEsta() || "Os posts de todas as empresas. Nada é publicado sozinho."}</p></div>${D.clientes.length && !D.semPosts ? `<button class="btn pri" data-novo-post="">Novo post</button>` : ""}</div>${abasDoMarketing(aba)}`;
@@ -395,23 +407,45 @@ async function prepararArquivo(arquivo) {
 }
 
 /* ---------------------------------------------------------------- casca e navegação */
-const rota = () => { const [t, id] = location.hash.replace(/^#\//, "").split("/"); return { t: ["clientes", "cliente", "marketing", "prospect", "arte", "orcamento", "entrar-financeiro", "financeiro"].includes(t) ? t : "hoje", id }; };
+const rota = () => { const [t, id] = location.hash.replace(/^#\//, "").split("/"); return { t: ["clientes", "cliente", "implantacao", "marketing", "prospect", "arte", "orcamento", "entrar-financeiro", "financeiro"].includes(t) ? t : "hoje", id }; };
 // Prospect e Marketing por dentro da Central: cada um abre uma vez e depois só aparece ou some.
-function mostrarQuadro(qual, ficha) {
-  const caixa = $("#quadros"), velho = qual && $(`iframe[data-quadro="${qual}"]`, caixa), pedido = ficha ? "#/crm?ficha=" + encodeURIComponent(ficha) : "";
+function mostrarQuadro(qual, pedido = "") {
+  const caixa = $("#quadros"), velho = qual && $(`iframe[data-quadro="${qual}"]`, caixa);
   if (qual && QUADROS[qual] && !velho) {
     const f = document.createElement("iframe");
     f.dataset.quadro = qual; f.title = QUADROS[qual][1]; f.allow = "clipboard-write; web-share"; f.src = QUADROS[qual][0] + pedido;
+    f.onload = () => { f.dataset.pronto = "1"; };
     caixa.append(f);
-  } else if (velho && pedido) { try { velho.contentWindow.location.hash = pedido; } catch { velho.src = QUADROS[qual][0] + pedido; } }
+  } else if (velho && pedido) {
+    // já aberto: só troca o endereço de dentro; ainda carregando: recomeça já no contato pedido
+    if (velho.dataset.pronto) { try { if (velho.contentWindow.location.hash !== pedido) velho.contentWindow.location.hash = pedido; } catch { velho.src = QUADROS[qual][0] + pedido; } }
+    else velho.src = QUADROS[qual][0] + pedido;
+  }
   caixa.hidden = !qual; caixa.className = qual || "";
   for (const f of caixa.children) f.hidden = f.dataset.quadro !== qual;
 }
+// Prospect e Marketing já ficam carregando escondidos logo depois que a Central abre (15/12/2026):
+// quando ele clica, a tela aparece na hora, em vez de carregar o sistema inteiro do zero.
+function preCarregarQuadros() {
+  const caixa = $("#quadros");
+  for (const qual of ["prospect", "marketing"]) {
+    if ($(`iframe[data-quadro="${qual}"]`, caixa)) continue;
+    const f = document.createElement("iframe");
+    f.dataset.quadro = qual; f.title = QUADROS[qual][1]; f.allow = "clipboard-write; web-share"; f.src = QUADROS[qual][0]; f.hidden = true;
+    f.onload = () => { f.dataset.pronto = "1"; };
+    caixa.append(f);
+  }
+}
+window.addEventListener("message", e => {
+  if (e.origin !== location.origin || e.data?.nexo !== "marketing" || !(e.data.aba === "aprovar" || MKT_APP[e.data.aba])) return;
+  const r = rota(), novo = rumoApp(e.data.aba);
+  if (r.t === "marketing" && abaDoApp(r.id) && location.hash !== novo) { history.replaceState(null, "", novo); desenhar(); }
+});
 function fecharQuadros() { const caixa = $("#quadros"); caixa.innerHTML = ""; caixa.hidden = true; }
 function menu(r) {
   const item = (k, nome, atual, num) => `<a href="#/${k}" ${atual ? 'aria-current="page"' : ""}><span>${nome}</span>${num ? `<span class="conta">${num}</span>` : ""}</a>`;
   const esperando = D.posts.filter(p => ["aprovar", "ajustar"].includes(p.status) && noMarketing(p)).length;
-  return `${item("hoje", "Hoje", r.t === "hoje", afazeres().length)}${item("marketing", "Marketing", r.t === "marketing" || r.t === "arte", esperando)}${item("clientes", "Clientes", r.t === "clientes" || r.t === "cliente")}${item("prospect", "Prospect", r.t === "prospect")}${FIN_DENTRO ? item("financeiro", "Financeiro", r.t === "financeiro", FIN?.geral?.atrasadas) : `<a class="fora" href="${FINANCEIRO}" target="_blank" rel="noopener"><span>Financeiro<span aria-hidden="true"> ↗</span></span>${FIN?.geral?.atrasadas ? `<span class="conta" title="Faturas em atraso">${FIN.geral.atrasadas}</span>` : ""}</a>`}`;
+  return `${item("hoje", "Hoje", r.t === "hoje", afazeres().length)}${item("marketing", "Marketing", r.t === "marketing" || r.t === "arte", esperando)}${item("clientes", "Clientes", r.t === "clientes" || r.t === "cliente")}${item("implantacao", "Implantação", r.t === "implantacao", (D.implantacoes || []).filter(i => !IMP_FIM.includes(i.status) && achar(i.cliente_id)).length)}${item("prospect", "Prospect", r.t === "prospect")}${FIN_DENTRO ? item("financeiro", "Financeiro", r.t === "financeiro", FIN?.geral?.atrasadas) : `<a class="fora" href="${FINANCEIRO}" target="_blank" rel="noopener"><span>Financeiro<span aria-hidden="true"> ↗</span></span>${FIN?.geral?.atrasadas ? `<span class="conta" title="Faturas em atraso">${FIN.geral.atrasadas}</span>` : ""}</a>`}`;
 }
 // No celular estreito o menu de baixo rola de lado: o item da tela atual fica à vista.
 function menuAVista() {
@@ -420,10 +454,11 @@ function menuAVista() {
 }
 function desenhar() {
   const r = rota();
-  const aba = r.t !== "marketing" ? "" : r.id === "marcas" || ABAS_MKT[r.id] ? r.id : "aprovar";
+  const appAba = r.t === "marketing" ? abaDoApp(r.id) : null;   // telas do robô, abertas dentro da Central
+  const aba = r.t !== "marketing" ? "" : appAba ? "app" : ABAS_MKT[r.id] ? r.id : "aprovar";
   const noFin = r.t === "financeiro" && FIN_DENTRO;
-  const quadro = r.t === "prospect" ? "prospect" : noFin ? "financeiro" : aba === "marcas" ? "marketing" : null;
-  const tela = r.t === "prospect" || noFin ? "" : quadro === "marketing" ? abasDoMarketing("marcas") : r.t === "arte" ? vArte(r.id) : r.t === "orcamento" ? `<p class="carregando">Preparando o orçamento…</p>` : r.t === "entrar-financeiro" ? `<p class="carregando">Abrindo o financeiro…</p>` : r.t === "cliente" ? vCliente(r.id) : r.t === "clientes" ? vClientes() : r.t === "marketing" ? vMarketing(aba) : vHoje();
+  const quadro = r.t === "prospect" ? "prospect" : noFin ? "financeiro" : appAba ? "marketing" : null;
+  const tela = r.t === "prospect" || noFin ? "" : quadro === "marketing" ? abasDoMarketing(appAba === "aprovar" ? "robo" : "app-" + appAba) : r.t === "arte" ? vArte(r.id) : r.t === "orcamento" ? `<p class="carregando">Preparando o orçamento…</p>` : r.t === "entrar-financeiro" ? `<p class="carregando">Abrindo o financeiro…</p>` : r.t === "cliente" ? vCliente(r.id) : r.t === "clientes" ? vClientes() : r.t === "implantacao" ? vImplantacao() : r.t === "marketing" ? vMarketing(aba) : vHoje();
   const seletor = quadro ? "" : `<label class="quem"><span>Empresa</span><select id="empresa">${opc("", "Todas as empresas", EMPRESA)}${[...D.clientes].sort((a, b) => a.nome.localeCompare(b.nome)).map(c => opc(c.id, c.nome, EMPRESA)).join("")}<option value="__nova">+ Cadastrar empresa</option></select></label>`;
   $("#app").innerHTML = `<div class="casca${quadro ? " embutido" : ""}"><aside><div class="cabeca"><a class="marca" href="#/hoje"><img src="nexo-r.webp" alt="NEXO" width="46" height="35"><span>Nexo 360</span></a>${seletor}</div>
     <nav aria-label="Menu principal">${menu(r)}</nav>
@@ -431,15 +466,17 @@ function desenhar() {
     <main>${tela}</main></div>`;
   if (noFin) quadroFinanceiro(r.id ? decodeURIComponent(r.id) : null);
   const ficha = r.t === "prospect" && /^[0-9a-f-]{36}$/i.test(r.id || "") ? r.id : "";
-  mostrarQuadro(quadro, ficha);
+  mostrarQuadro(quadro, ficha ? "#/crm?ficha=" + encodeURIComponent(ficha) : appAba ? "#aba=" + appAba : "");
   if (ficha) history.replaceState(null, "", "#/prospect");   // a ficha abre uma vez só, não a cada redesenho
-  const marcada = $(".abas [aria-current=page]");   // no celular as abas rolam de lado: a atual fica à vista
+  const marcada = $(".abas [aria-current=page], .abas [aria-selected=true]");   // no celular as abas rolam de lado: a atual fica à vista
   if (marcada) marcada.parentElement.scrollLeft = marcada.offsetLeft - marcada.parentElement.offsetLeft - 40;
   menuAVista();
   if (r.t === "arte") montarArte(r.id);
   if (r.t === "orcamento") orcamentoDoProspect(r.id);
   if (r.t === "entrar-financeiro") entrarNoFinanceiro();
   if (r.t === "cliente" && ABA === "raiox") montarRaiox(r.id);
+  if (r.t === "cliente" && ["cadastro", "contrato", "historico"].includes(ABA)) montarImplantacao(r.id);
+  if (r.t === "implantacao" && !D.implantacoes && !D.semImplantacao) impRecarregarLista().then(() => { if (rota().t === "implantacao") desenhar(); });
 }
 async function salvar(id, dados, ok, botao) {
   if (botao) botao.disabled = true;
@@ -694,7 +731,8 @@ document.addEventListener("click", async ev => {
 document.addEventListener("input", ev => { if (ev.target.id === "fq") { F.q = ev.target.value; $("#funil").innerHTML = colunas(); } });
 document.addEventListener("change", async ev => {
   const t = ev.target;
-  if (t.id === "fniv") { F.nivel = t.value; $("#funil").innerHTML = colunas(); }
+  if (t.matches("[data-mkt-mais]")) { if (t.value) location.hash = rumoApp(t.value); }
+  else if (t.id === "fniv") { F.nivel = t.value; $("#funil").innerHTML = colunas(); }
   else if (t.id === "fnota") { F.nota = t.value; $("#funil").innerHTML = colunas(); }
   else if (t.id === "empresa") {
     if (t.value === "__nova") { t.value = EMPRESA; return novoCliente(true); }
