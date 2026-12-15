@@ -185,6 +185,10 @@ class Ficha2(unittest.TestCase):
         self.assertNotRegex(sql, r"for (select|delete|update) to anon")
         self.assertIn("'^cliente-[0-9a-f]{64}$'", sql)
         self.assertIn("f.status = 'aberta'", sql)
+        trava = SQL7.with_name("20261216160000_nexo360_ficha_upload_trava.sql").read_text(encoding="utf-8")
+        self.assertIn("pg_advisory_xact_lock", trava)   # envios em paralelo não furam o limite de 15
+        self.assertIn("png|jpe?g|webp|svg|pdf|ai|eps", trava)   # pelo link só entra logo
+        self.assertIn("volatile security definer set search_path = ''", trava)
         js = (ti.APP / "ficha.js").read_text(encoding="utf-8")
         self.assertEqual(sorted(re.findall(r'^  \["(\w+)", "', js[js.index("const CONTAS = "):js.index("const RESP")], re.M)),
                          sorted(["google_perfil", "instagram", "facebook", "site", "dominio", "whatsapp_business"]))
