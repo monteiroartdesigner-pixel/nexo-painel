@@ -3,11 +3,13 @@
    O painel NÃO envia: quem toca em enviar no WhatsApp é a pessoa, uma conversa de cada vez.
    Usa S, rpc, esc, ic, $, $$, hoje, msgDe, duvidaDe, mudarStatus, abrirFicha, copiarTexto, toast, pintarNav e rotaAtual do index.html. */
 
-/* Sugestão da NEXO, não é um número do WhatsApp: acima disso por dia a tela avisa. */
-const FILA_SUGESTAO_DIA = 10;
+/* Sugestão da NEXO, não é um número do WhatsApp: acima disso por dia a tela avisa. 17/12/2026: de 10 para 5 primeiros
+   contatos por dia, cada um seguido até o fim (fila "Para retomar", assets/retomada.js). */
+const FILA_SUGESTAO_DIA = 5;
 const FILA = { abertas: new Set() };   /* contatos em que o WhatsApp foi aberto e falta dizer se a mensagem saiu */
 
 const filaFone = v => { const d = String(v || "").replace(/\D/g, ""); return d.length === 10 || d.length === 11 ? "55" + d : d; };
+const filaTotal = () => filaLista().length + (typeof rtLista === "function" ? rtLista().length : 0);
 function filaLista() {
   return (S.empresas || [])
     .filter(e => ["qualificado", "abordar"].includes(e.status) && filaFone(e.whatsapp).length >= 12 && msgDe(e.campanhas || []) && !duvidaDe(e))
@@ -39,14 +41,18 @@ function filaCartao(e, i) {
 }
 
 function vEnviar(el) {
-  const l = filaLista(), n = filaEnviadasHoje();
+  const l = filaLista(), n = filaEnviadasHoje(), retomar = typeof rtSecao === "function" ? rtSecao() : "";
   el.innerHTML = `
     <div class="page-h"><div><h1>Para enviar</h1><p>Mensagens prontas. Você revisa e envia, uma de cada vez. O painel não envia nada sozinho.</p></div>
       <span class="badge fila-hoje">${n === 1 ? "1 enviada hoje" : `${n} enviadas hoje`}</span></div>
-    ${n >= FILA_SUGESTAO_DIA ? `<div class="alert warn">${ic("alert")}<div><b>Por hoje já está bom.</b> Você marcou ${n} envios. Muitas mensagens seguidas para quem não conhece você podem bloquear o número, principalmente se ele for novo.</div></div>` : ""}
-    ${l.length ? `<p class="muted peq" style="margin:0">${l.length === 1 ? "1 mensagem pronta" : `${l.length} mensagens prontas`}. Confira que o WhatsApp que abrir é o do número da empresa. Se a pessoa pedir para parar, não insista.</p>
+    ${retomar}
+    <section class="rt-secao" aria-labelledby="pcTit">
+    <div class="rt-cab"><h2 id="pcTit">Primeiro contato${l.length ? ` <span class="badge">${l.length}</span>` : ""}</h2></div>
+    ${n >= FILA_SUGESTAO_DIA ? `<div class="alert warn">${ic("alert")}<div><b>Por hoje já está bom.</b> Você marcou ${n} primeiros contatos. Melhor poucos por dia, cada um seguido até o fim, do que muitos sem retorno. Muitas mensagens seguidas para quem não conhece você também podem bloquear o número.</div></div>` : ""}
+    ${l.length ? `<p class="muted peq" style="margin:0">${l.length === 1 ? "1 mensagem pronta" : `${l.length} mensagens prontas`}, sem link: o link vai no 2º contato. Sugestão: até ${FILA_SUGESTAO_DIA} por dia. Confira que o WhatsApp que abrir é o do número da empresa. Se a pessoa pedir para parar, não insista.</p>
       <div class="fila-lista">${l.map(filaCartao).join("")}</div>`
-      : `<div class="card"><div class="empty"><h2>Nenhuma mensagem para enviar agora</h2><p class="muted" style="margin:0;max-width:440px">Entram aqui os contatos com WhatsApp e mensagem pronta que ainda não foram abordados. As buscas ativas rodam nos horários escolhidos: 06:10, 12:10 e 18:10.</p><a class="btn" href="#/campanhas">Ver as buscas</a></div></div>`}`;
+      : `<div class="card"><div class="empty"><h2>Nenhuma mensagem para enviar agora</h2><p class="muted" style="margin:0;max-width:440px">Entram aqui os contatos com WhatsApp e mensagem pronta que ainda não foram abordados. As buscas ativas rodam nos horários escolhidos: 06:10, 12:10 e 18:10.</p><a class="btn" href="#/campanhas">Ver as buscas</a></div></div>`}
+    </section>`;
   const redesenhar = () => { if (rotaAtual() === "enviar") vEnviar(el); pintarNav(); };
   $$("[data-fila-abrir]", el).forEach(a => a.addEventListener("click", () => {
     const e = S.empresas.find(x => x.id === a.dataset.filaAbrir);
@@ -63,5 +69,6 @@ function vEnviar(el) {
     redesenhar();
   });
   $$("[data-fila-ficha]", el).forEach(b => b.onclick = () => abrirFicha(b.dataset.filaFicha));
+  if (typeof rtLigar === "function") rtLigar(el, redesenhar);   /* fila "Para retomar" (assets/retomada.js) */
   ligarXContato(el);   /* o xizinho de excluir o contato (index.html) */
 }

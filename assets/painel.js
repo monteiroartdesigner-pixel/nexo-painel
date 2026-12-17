@@ -100,7 +100,11 @@ async function copiarTexto(t) {
 const usuarioIg = v => String(v || "").trim().replace(/^https?:\/\/(www\.)?instagram\.com\//i, "").replace(/^@/, "").split(/[/?#]/)[0];
 const perfilIg = v => `https://www.instagram.com/${encodeURIComponent(usuarioIg(v))}/`;
 // Mensagem sugerida do lead, no idioma da campanha.
-const msgDe = (camps = []) => { const k = camps.find(c => c.mensagem_pt || c.mensagem_en) || {}; return mlAplicar(cadMensagem((k.idioma === "en" ? k.mensagem_en || k.mensagem_pt : k.mensagem_pt || k.mensagem_en) || "", k.idioma), k); };   // com o Meu cadastro e o link escolhido
+// 17/12/2026: a 1ª mensagem vai SEM link (mensagem com link para quem não conhece parece spam e derrubou a resposta);
+// o link escolhido em Meus links vai no 2º contato (msgComLink, fila "Para retomar").
+const msgCamp = (camps = []) => camps.find(c => c.mensagem_pt || c.mensagem_en) || {};
+const msgDe = (camps = []) => { const k = msgCamp(camps); return cadMensagem((k.idioma === "en" ? k.mensagem_en || k.mensagem_pt : k.mensagem_pt || k.mensagem_en) || "", k.idioma); };   // com o Meu cadastro
+const msgComLink = (texto, camps = []) => mlAplicar(texto, msgCamp(camps));
 // Botões de contato que copiam a mensagem no clique: o link abre e o texto já está pronto para colar (Ctrl+V).
 function ligarCopiaAoAbrir(raiz, msg) {
   $$("[data-copia]", raiz).forEach(a => a.addEventListener("click", async () => {
@@ -162,7 +166,7 @@ function menuEmGrupos() {
 }
 function pintarNav() {
   const r = rotaAtual(), pend = S.tarefas.filter(t => !t.feita && t.vence_em <= hoje()).length;
-  const item = ([k, n, i]) => `<a href="#/${k}" ${r === k ? 'aria-current="page"' : ""} class="${modTrancado(k) ? "trancado" : ""}${k === "master" ? " nav-master" : ""}${k === "crm" ? " nav-forte" : ""}">${ic(i)}<span>${n}</span>${k === "tarefas" && pend ? `<b class="cnt">${pend}</b>` : ""}${k === "enviar" && !modTrancado(k) && typeof filaLista === "function" && filaLista().length ? `<b class="cnt neutro" title="Mensagens prontas para enviar">${filaLista().length}</b>` : ""}${k === "campanhas" && typeof abAvisoNoMenu === "function" ? abAvisoNoMenu() : ""}${k === "conversas" && typeof cvAguardando === "function" && cvAguardando() ? `<b class="cnt" title="Leads quentes aguardando você">${cvAguardando()}</b>` : ""}</a>`;
+  const item = ([k, n, i]) => `<a href="#/${k}" ${r === k ? 'aria-current="page"' : ""} class="${modTrancado(k) ? "trancado" : ""}${k === "master" ? " nav-master" : ""}${k === "crm" ? " nav-forte" : ""}">${ic(i)}<span>${n}</span>${k === "tarefas" && pend ? `<b class="cnt">${pend}</b>` : ""}${k === "enviar" && !modTrancado(k) && typeof filaTotal === "function" && filaTotal() ? `<b class="cnt neutro" title="Mensagens prontas para enviar ou retomar">${filaTotal()}</b>` : ""}${k === "campanhas" && typeof abAvisoNoMenu === "function" ? abAvisoNoMenu() : ""}${k === "conversas" && typeof cvAguardando === "function" && cvAguardando() ? `<b class="cnt" title="Leads quentes aguardando você">${cvAguardando()}</b>` : ""}</a>`;
   $("#nav").innerHTML = menuEmGrupos().map(([t, ms], i) => `${t ? `<p class="nav-grupo">${t}</p>` : i ? `<hr class="nav-linha">` : ""}${ms.map(item).join("")}`).join("");
   const posicao = m => { const i = MENU_CELULAR.indexOf(m[0]); return i < 0 ? 0 : i; };
   $("#bottom").innerHTML = [...MODS].sort((a, b) => posicao(a) - posicao(b)).map(m => item([m[0], m[3] || m[1], m[2]])).join("");
@@ -260,9 +264,9 @@ function proximoPasso(e) {
   if (t) return { t: t.vence_em < hoje() ? "Tarefa atrasada" : t.vence_em === hoje() ? "Tarefa para hoje" : "Próxima tarefa", d: `${t.titulo} · ${dataBR(t.vence_em)}`, tom: t.vence_em <= hoje() ? "warn" : "" };
   if (["perdido", "nao_contatar", "cliente"].includes(e.status)) return { t: e.status === "cliente" ? "Cliente" : "Encerrado", d: e.status === "cliente" ? "Acompanhe a entrega e peça indicação." : "Nenhuma ação pendente.", tom: "" };
   if (["novo", "qualificado", "abordar"].includes(e.status)) return contato ? { t: "Fazer a primeira abordagem", d: k.mensagem_pt || k.mensagem_en || k.oportunidade ? "Abra a ficha: a mensagem sugerida está lá para revisar e enviar." : "Escreva uma mensagem curta citando o que você viu.", tom: "pri" } : { t: "Achar um contato", d: "A empresa ainda não tem contato comercial público.", tom: "" };
-  if (e.status === "abordado") return { t: "Fazer follow-up", d: "Sem resposta? Retome a conversa em 2 ou 3 dias.", tom: "pri" };
+  if (e.status === "abordado") return { t: "Fazer follow-up", d: "Sem resposta? O 2º contato aparece em Para enviar 3 dias depois do primeiro.", tom: "pri" };
   if (e.status === "quente") return { t: "Assumir a conversa agora", d: "A IA passou este lead para você: abra o WhatsApp e continue de onde ela parou.", tom: "pri" };
-  if (e.status === "respondeu") return { t: "Enviar proposta", d: "Use a proposta pronta e ajuste o valor.", tom: "pri" };
+  if (e.status === "respondeu") return { t: "Marcar dia e hora", d: "Proponha dois horários para mostrar. Evite terminar com \"fico à disposição\".", tom: "pri" };
   if (e.status === "proposta") return { t: "Negociar e fechar", d: "Confirme se a proposta chegou e tire as dúvidas.", tom: "pri" };
   return { t: "Revisar", d: "", tom: "" };
 }

@@ -16,3 +16,10 @@
   .fila-enviar{flex:1 1 100%}
   .fila-conf .btn{flex:1}
 }
+/* Seções "Para retomar" e "Primeiro contato" (assets/retomada.js, 17/12/2026). */
+.rt-secao{display:flex;flex-direction:column;gap:12px;margin-top:8px}
+.rt-secao + .rt-secao{margin-top:28px}
+.rt-cab h2{display:flex;align-items:center;gap:8px;margin:0;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--t2,inherit)}
+.rt-cab p{margin:4px 0 0;max-width:620px}
+.rt-detalhe{margin:0}
+.rt-mais{margin:0}

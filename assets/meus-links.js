@@ -46,7 +46,7 @@ async function mlTela(el) {
   const pode = mlPode();
   el.innerHTML = `<div class="ml">${topo(pode ? `<button class="btn pri" type="button" id="mlNovo">${ic("plus")}Adicionar link</button>` : "")}
     <div class="alert">${ic("info")}<div>A IA escolhe, entre estes links, o que combina com cada contato, pelo <b>nome</b> e pelo <b>quando usar</b>. Ela nunca cria endereço. Se nenhum combinar, a mensagem vai sem link. Na ficha do contato você pode trocar.
-      <div class="peq muted">Link na primeira mensagem para quem ainda não conhece você pode parecer spam. Envie poucas por dia.</div></div></div>
+      <div class="peq muted">O link vai no 2º contato, não na primeira mensagem: link para quem ainda não conhece você parece spam e derruba a resposta.</div></div></div>
     ${S.links.length ? `<ul class="ml-lista">${S.links.map(l => `<li class="card ml-item" data-ml="${esc(l.id)}">
         <div class="grow"><h2>${esc(l.nome)}</h2><a class="ml-url" href="${hrefSeguro(mlUrlOk(l.url) ? l.url : "")}" target="_blank" rel="noopener">${esc(mlRotuloUrl(l.url))}</a>
           ${l.quando ? `<p class="muted peq">Quando usar: ${esc(l.quando)}</p>` : `<p class="muted peq">Sem "quando usar": a IA decide pelo nome.</p>`}</div>
