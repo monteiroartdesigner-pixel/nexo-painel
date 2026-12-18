@@ -22,7 +22,7 @@
  *   - Projeto de cliente só entra com a autorização dele.
  */
 window.PROJETOS = {
-  atualizado: "2026-12-02",
+  atualizado: "2026-12-12",
   lista: [
     {
       id: "nexo-prospect",
@@ -77,6 +77,25 @@ window.PROJETOS = {
       ],
       serve: "escolinhas, escolas de dança, música, idiomas e cursos com turmas.",
       link: "https://nexosportsapp.com.br/",
+    },
+    {
+      id: "nexo-360",
+      nome: "Nexo 360",
+      tipo: "Projeto próprio da NEXO com a CWK: um ano de marketing para empresas locais.",
+      selo: "Projeto próprio · site no ar",
+      quando: "dez/2026",
+      formato: "horizontal",
+      videos: [{ arquivo: "nexo-360", descricao: "Vídeo: o que é o Nexo 360, explicado em um minuto e meio" }],
+      itens: [
+        "Google: perfil em ordem e avaliações reais.",
+        "Redes sociais: 3 posts por semana e stories.",
+        "Site e sistema: contatos com orçamento e lembrete.",
+        "Prospecção: empresas que podem comprar de você.",
+        "Primeiro a reputação, depois o anúncio. Relatório todo mês e uma reunião por mês.",
+      ],
+      serve: "empresas locais que o cliente procura no Google antes de ligar. O raio-x de como a empresa aparece hoje é grátis.",
+      link: "https://nexoprospect.com/nexo360/",
+      linkTexto: "Ver o site no ar",
     },
     {
       id: "meinerz",
